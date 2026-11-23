@@ -1,0 +1,56 @@
+"""Step 3: load the CSV files into PostgreSQL, measure, clean, measure again and run the checks.
+
+Run from the project root: uv run python pipeline/load.py
+
+The connection comes from the standard PostgreSQL variables (PGHOST, PGPORT, PGUSER,
+PGPASSWORD, PGDATABASE). Everything runs in one transaction: if any step fails, or a
+critical check fails, the database stays as it was.
+"""
+import sys
+from pathlib import Path
+
+import psycopg
+
+csv_files = {
+    "raw.kev": next(Path("data/raw").rglob("known_exploited_vulnerabilities.csv")),
+    "raw.epss_scores": Path("data/prepared/epss_scores.csv"),
+    "raw.nvd_cve": Path("data/prepared/nvd_cve.csv"),
+    "raw.nvd_cvss": Path("data/prepared/nvd_cvss.csv"),
+    "raw.nvd_cpe": Path("data/prepared/nvd_cpe.csv"),
+    "raw.nvd_affected": Path("data/prepared/nvd_affected.csv"),
+}
+
+with psycopg.connect() as connection:
+    connection.execute(Path("pipeline/1_raw_tables.sql").read_text())
+    for table, path in csv_files.items():
+        with connection.cursor().copy(f"COPY {table} FROM STDIN (FORMAT csv, HEADER true)") as copy:
+            with open(path, "rb") as f:
+                while block := f.read(1 << 20):
+                    copy.write(block.replace(b"\x00", b""))  # PostgreSQL text cannot hold the NUL character
+        print("loaded", table)
+
+    connection.execute(Path("pipeline/2_measure_before.sql").read_text())
+    print("measured the raw tables")
+    connection.execute(Path("pipeline/3_clean.sql").read_text())
+    print("built the clean tables")
+    connection.execute(Path("pipeline/4_measure_after.sql").read_text())
+    print("measured the clean tables")
+    connection.execute(Path("pipeline/5_checks.sql").read_text())
+
+    measures = connection.execute(
+        "SELECT table_name, column_name, measure, before_cleaning, after_cleaning, cleaning "
+        "FROM dq.before_after ORDER BY table_name, column_name, measure"
+    ).fetchall()
+    print(f"\n{'table':<16} {'column':<42} {'measure':<26} {'before':>8} {'after':>28}  cleaning")
+    for table, column, measure, before, after, cleaning in measures:
+        print(f"{table:<16} {column:<42} {measure:<26} {before:>8} {after:>28}  {cleaning}")
+
+    log = connection.execute(
+        "SELECT * FROM dq.quality_log "
+        "ORDER BY array_position(ARRAY['critical', 'warning', 'info'], severity), table_name, check_name"
+    ).fetchall()
+    print(f"\n{'table':<22} {'check':<48} {'severity':<8} {'checked':>10} {'failed':>9}  action")
+    for table, check, severity, checked, failed, action in log:
+        print(f"{table:<22} {check:<48} {severity:<8} {checked:>10,} {failed:>9,}  {action}")
+    if any(severity == "critical" and failed > 0 for _, _, severity, _, failed, _ in log):
+        sys.exit("\nA critical check failed. Nothing was changed in the database.")
