@@ -1,8 +1,9 @@
 # CyberAware: which software flaws should small IT teams fix first?
 
-Team 8 project for 95-815 Data Engineering (Fall 2026, Mini 2). This repository holds the
-Milestone 2 pipeline: it downloads three public sources, stores the raw files in S3, loads them
-into PostgreSQL as they are, and builds clean tables with only the columns the four questions use.
+Team 8 project for 95-815 Data Engineering (Fall 2026, Mini 2). The pipeline downloads three
+public sources, stores the raw files in S3, loads them into PostgreSQL as they are, cleans them,
+integrates them, builds serving tables that answer the four questions, and draws the report's
+charts. The final report and slides are in `report/` (`sh report/build_final.sh` builds them).
 
 | Source | Publisher | What it is |
 | :----- | :-------- | :--------- |
@@ -23,15 +24,23 @@ uv run python pipeline/download.py          # sources -> data/raw/
 uv run python pipeline/upload.py <bucket>   # data/raw/ -> s3://<bucket>/raw/
 uv run python pipeline/prepare.py           # data/raw/ -> data/prepared/   NVD JSON and EPSS daily files become 5 CSV files
 uv run python pipeline/load.py              # data/prepared/ -> PostgreSQL  load, measure, clean, measure again, check
+uv run python pipeline/transform.py         # clean -> integrated -> serve   match the sources, ask the LLM (Q3), build result tables
+uv run python pipeline/analyze.py           # serve -> report/results/*.csv and report/figures/*.png
 ```
+
+`transform.py` calls Claude Haiku through the Claude Code command line (`claude -p`) only for
+records not yet in `data/raw/llm/llm_answers.csv`. With that file in place (it is in the S3
+bucket with the other raw files), a re-run makes no LLM calls and gives the same tables.
 
 A teammate who wants the same raw files skips the download and copies them from the bucket:
 `aws s3 sync s3://<bucket>/raw data/raw`.
 
 On a laptop with a local PostgreSQL, `prepare.py` took 2.5 minutes and `load.py` 70 seconds.
+On the team's RDS database, run from a laptop, `load.py` took 6.4 minutes, `transform.py` 3.8
+minutes and `analyze.py` 5 seconds.
 
-`load.py` replaces the `raw` tables, the `clean` schema, `dq.before_after` and `dq.quality_log`
-in the database it connects to.
+`load.py` replaces the `raw` tables, the `clean` schema, `dq.before_after`, `dq.quality_log` and
+`dq.profile` in the database it connects to. `transform.py` replaces the `integrated` and `serve` schemas.
 
 ## Where data lives
 
@@ -42,7 +51,10 @@ in the database it connects to.
 | `data/prepared/` | folder on your laptop (not committed) | Five CSV files on their way into PostgreSQL. Safe to delete. |
 | `raw` | PostgreSQL schema | Six tables, every column as text, no keys |
 | `clean` | PostgreSQL schema | Six typed tables with keys |
-| `dq` | PostgreSQL schema | `before_after` (what the cleaning changed) and `quality_log` (checks) |
+| `dq` | PostgreSQL schema | `before_after` (what the cleaning changed), `quality_log` (checks) and `profile` (the counts behind the report's table of quality issues) |
+| `integrated` | PostgreSQL schema | Early EPSS per flaw, NVD's name dictionary, rule and LLM product matches, KEV vendor crosswalk |
+| `serve` | PostgreSQL schema | `flaw` (one row per population flaw), `flaw_vendor`, one result table per question |
+| `report/results/` | CSV files (committed) | Every `serve` result table, exported by `analyze.py`, and the three `dq` tables (`dq_*.csv`), exported by `load.py` |
 
 NVD and KEV change every day at the same web address. The numbers below come from the
 files downloaded on 19 November 2026. To take a new copy, delete `data/raw/nvd` and
@@ -55,12 +67,16 @@ files downloaded on 19 November 2026. To take a new copy, delete `data/raw/nvd` 
 | `download.py` | Downloads the KEV CSV, the NVD yearly JSON files and the EPSS daily CSV files. Skips files already present. |
 | `upload.py` | Copies `data/raw/` to the S3 bucket with `aws s3 sync`. Sends only new or changed files. |
 | `prepare.py` | Flattens the NVD JSON into four CSV files, and keeps each CVE's EPSS scores for its first 30 days. |
-| `load.py` | Copies the CSV files into the raw tables and runs the five SQL files in order, in one transaction. Prints both result tables. |
+| `load.py` | Copies the CSV files into the raw tables and runs the five SQL files in order, in one transaction. Prints `dq.before_after` and `dq.quality_log`, and writes the three `dq` tables to `report/results/` as CSV. |
 | `1_raw_tables.sql` | Six raw tables, every column as text, no keys. |
 | `2_measure_before.sql` | Measures the raw tables: data types, blank or placeholder text, null values, duplicate rows. |
 | `3_clean.sql` | Six clean tables: data types, missing values as NULL, duplicates removed, then keys. |
 | `4_measure_after.sql` | The same measures on the clean tables, only for what the cleaning changed. |
-| `5_checks.sql` | The quality log: what stops the load, rows left out, and the issues cleaning cannot solve. |
+| `5_checks.sql` | The quality log: what stops the load, rows left out, and the issues cleaning cannot solve. Also `dq.profile`, the counts behind the report's table of quality issues. |
+| `transform.py` | Runs `6_integrate.sql`, asks the LLM for the Q3 records not yet answered, loads the answers and runs `7_serve.sql`. |
+| `6_integrate.sql` | Early EPSS per flaw, rule-based product matching, and CISA's vendor spellings matched to NVD's. |
+| `7_serve.sql` | The serving tables: `serve.flaw`, `serve.flaw_vendor`, the Q1-Q4 result tables and the integration match rates. |
+| `analyze.py` | Reads only `serve`; writes each result table as CSV and the report's charts. |
 
 ## Before and after cleaning
 
@@ -121,6 +137,8 @@ SELECT * FROM clean.kev WHERE cve_id = 'CVE-2024-3400';
 ## Repository layout
 
 ```text
-pipeline/  the pipeline: 4 Python scripts and 5 SQL files
+pipeline/  the pipeline: 6 Python scripts and 7 SQL files
 data/      raw files and prepared CSV files (not committed)
+report/    final report and slides (Markdown sources, build script, figures, result CSV files)
+docs/      course instructions and rubrics
 ```

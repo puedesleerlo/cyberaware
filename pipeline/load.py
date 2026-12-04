@@ -4,7 +4,8 @@ Run from the project root: uv run python pipeline/load.py
 
 The connection comes from the standard PostgreSQL variables (PGHOST, PGPORT, PGUSER,
 PGPASSWORD, PGDATABASE). Everything runs in one transaction: if any step fails, or a
-critical check fails, the database stays as it was.
+critical check fails, the database stays as it was. Then the three dq tables (before_after,
+quality_log, profile) are written to report/results/ as CSV, next to the serving results.
 """
 import sys
 from pathlib import Path
@@ -54,3 +55,12 @@ with psycopg.connect() as connection:
         print(f"{table:<22} {check:<48} {severity:<8} {checked:>10,} {failed:>9,}  {action}")
     if any(severity == "critical" and failed > 0 for _, _, severity, _, failed, _ in log):
         sys.exit("\nA critical check failed. Nothing was changed in the database.")
+
+    Path("report/results").mkdir(parents=True, exist_ok=True)
+    for table in ["before_after", "quality_log", "profile"]:
+        with open(f"report/results/dq_{table}.csv", "wb") as f:
+            with connection.cursor().copy(
+                    f"COPY (SELECT * FROM dq.{table} ORDER BY 1, 2, 3) TO STDOUT (FORMAT csv, HEADER true)") as copy:
+                for block in copy:
+                    f.write(block)
+    print("\nwrote dq_before_after.csv, dq_quality_log.csv and dq_profile.csv to report/results")

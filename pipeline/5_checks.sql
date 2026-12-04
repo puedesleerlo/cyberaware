@@ -88,3 +88,65 @@ SELECT 'clean.epss_scores', 'population record with no score the day after', 'in
 FROM clean.nvd_cve c
 LEFT JOIN clean.epss_scores e ON e.cve_id = c.cve_id AND e.days_since_published = 1
 WHERE c.in_population;
+
+-- 4. Profile: the counts behind the report's table of quality issues (Table 4), one row per
+--    measure, so each of them can be traced to a table. load.py exports it with the log.
+DROP TABLE IF EXISTS dq.profile;
+CREATE TABLE dq.profile AS
+WITH first_epss AS (
+    -- each population record's first EPSS score from the day after publication to day 30
+    SELECT e.cve_id, min(e.days_since_published) AS first_day
+    FROM clean.epss_scores e
+    JOIN clean.nvd_cve c USING (cve_id)
+    WHERE c.in_population AND e.days_since_published BETWEEN 1 AND 30
+    GROUP BY e.cve_id
+)
+SELECT 'NVD' AS source, 'records published 1 January 2024 to 31 October 2026' AS measure, count(*) AS value
+FROM clean.nvd_cve WHERE published >= '2024-01-01' AND published < '2026-11-01'
+UNION ALL
+SELECT 'NVD', 'of these, in the 2002-2023 yearly files (CVE number from before 2024)', count(*)
+FROM clean.nvd_cve WHERE published >= '2024-01-01' AND published < '2026-11-01' AND substr(cve_id, 5, 4) < '2024'
+UNION ALL
+SELECT 'NVD', 'of these, status Rejected', count(*)
+FROM clean.nvd_cve WHERE published >= '2024-01-01' AND published < '2026-11-01' AND vuln_status = 'Rejected'
+UNION ALL
+SELECT 'NVD', 'population records with status ' || vuln_status, count(*)
+FROM clean.nvd_cve WHERE in_population GROUP BY vuln_status
+UNION ALL
+SELECT 'NVD', 'population records with a CVSS score from NIST (Primary)', count(*)
+FROM clean.nvd_cve c
+WHERE in_population AND EXISTS (SELECT FROM clean.nvd_cvss s WHERE s.cve_id = c.cve_id AND s.source_type = 'Primary')
+UNION ALL
+SELECT 'NVD', 'population records with CVSS scores only from the reporter or CISA', count(*)
+FROM clean.nvd_cve c
+WHERE in_population
+  AND EXISTS (SELECT FROM clean.nvd_cvss s WHERE s.cve_id = c.cve_id)
+  AND NOT EXISTS (SELECT FROM clean.nvd_cvss s WHERE s.cve_id = c.cve_id AND s.source_type = 'Primary')
+UNION ALL
+SELECT 'NVD', 'population records with no product list but with reporter names', count(*)
+FROM clean.nvd_cve c
+WHERE in_population
+  AND NOT EXISTS (SELECT FROM clean.nvd_cve_product p WHERE p.cve_id = c.cve_id)
+  AND EXISTS (SELECT FROM clean.nvd_affected a WHERE a.cve_id = c.cve_id AND a.vendor IS NOT NULL)
+UNION ALL
+SELECT 'NVD', 'vendor identifiers in the product lists', count(DISTINCT vendor)
+FROM clean.nvd_cve_product
+UNION ALL
+SELECT 'EPSS', 'loaded rows with the score or percentile in exponent form, such as 6e-05', count(*)
+FROM raw.epss_scores WHERE epss ~ '[eE]' OR percentile ~ '[eE]'
+UNION ALL
+SELECT 'EPSS', 'population records with no score the day after but one within 30 days', count(*)
+FROM first_epss WHERE first_day > 1
+UNION ALL
+SELECT 'EPSS', 'of these, median day of the first score', percentile_disc(0.5) WITHIN GROUP (ORDER BY first_day)
+FROM first_epss WHERE first_day > 1
+UNION ALL
+SELECT 'EPSS', 'population records with no score within 30 days', count(*)
+FROM clean.nvd_cve c
+WHERE in_population AND NOT EXISTS (SELECT FROM first_epss f WHERE f.cve_id = c.cve_id)
+UNION ALL
+SELECT 'KEV', 'vendor spellings', count(DISTINCT vendor_project)
+FROM clean.kev
+UNION ALL
+SELECT 'KEV', 'flaws with no NVD record published since 1 January 2024', count(*)
+FROM clean.kev k WHERE NOT EXISTS (SELECT FROM clean.nvd_cve c WHERE c.cve_id = k.cve_id);
