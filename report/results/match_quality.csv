@@ -1,0 +1,9 @@
+measure,total,matched
+KEV flaws in the population whose NVD product list names the vendor matched to their spelling,567,549
+KEV spellings matched by the same flaws and by the same key that agree,134,118
+KEV vendor spellings matched to an NVD vendor,298,248
+early EPSS scores that are the fallback (first score after day 1),177417,4394
+flaws with no NVD product list given a recovered product,73743,46129
+"of these, flaws with a description only (recovered by the LLM)",6373,2807
+"of these, flaws with reporter names (recovered by the rules)",67370,43322
+population flaws with an early EPSS score (fallback in the next line),177947,177417

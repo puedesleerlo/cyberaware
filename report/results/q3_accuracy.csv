@@ -1,0 +1,5 @@
+input,method,test_flaws,answered,vendor_right,product_right,vendor_accuracy_pct,product_accuracy_pct
+description only,LLM,2000,1883,1596,1237,79.8,61.9
+description only,rules,2000,1047,1009,818,50.5,40.9
+reporter names,LLM,2000,1999,1668,1303,83.4,65.2
+reporter names,rules,2000,1974,1908,1840,95.4,92.0

@@ -1,0 +1,20 @@
+source,measure,value
+EPSS,"loaded rows with the score or percentile in exponent form, such as 6e-05",64648
+EPSS,"of these, median day of the first score",5
+EPSS,population records with no score the day after but one within 30 days,4394
+EPSS,population records with no score within 30 days,530
+KEV,flaws with no NVD record published since 1 January 2024,1204
+KEV,vendor spellings,298
+NVD,"of these, in the 2002-2023 yearly files (CVE number from before 2024)",14709
+NVD,"of these, status Rejected",5048
+NVD,population records with a CVSS score from NIST (Primary),54677
+NVD,population records with CVSS scores only from the reporter or CISA,119456
+NVD,population records with no product list but with reporter names,67370
+NVD,population records with status Analyzed,76877
+NVD,population records with status Awaiting Analysis,8549
+NVD,population records with status Deferred,60247
+NVD,population records with status Modified,27079
+NVD,population records with status Received,4665
+NVD,population records with status Undergoing Analysis,530
+NVD,records published 1 January 2024 to 31 October 2026,182995
+NVD,vendor identifiers in the product lists,8552

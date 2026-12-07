@@ -1,0 +1,11 @@
+rank,vendor,later_exploited,share_of_exploited_pct,all_flaws,exploited_pct
+1,microsoft,28,7.5,6893,0.41
+2,linux,13,3.5,18385,0.07
+3,apple,12,3.2,2528,0.47
+4,cisco,12,3.2,1001,1.2
+5,ivanti,12,3.2,330,3.64
+6,fortinet,11,2.9,491,2.24
+7,google,10,2.7,5841,0.17
+8,adobe,8,2.1,2611,0.31
+9,apache,8,2.1,1742,0.46
+10,vmware,8,2.1,330,2.42

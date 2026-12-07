@@ -1,0 +1,9 @@
+split,cvss_group,early_epss_group,flaws,flaws_pct,later_exploited,exploited_pct,share_of_exploited_pct
+EPSS percentile,High or Critical,lower half,86534,49.9,290,0.34,77.5
+EPSS percentile,High or Critical,upper half,4394,2.5,42,0.96,11.2
+EPSS percentile,Low or Medium,lower half,81711,47.1,39,0.05,10.4
+EPSS percentile,Low or Medium,upper half,770,0.4,3,0.39,0.8
+median of compared flaws,High or Critical,lower half,41851,24.1,144,0.34,38.5
+median of compared flaws,High or Critical,upper half,49077,28.3,188,0.38,50.3
+median of compared flaws,Low or Medium,lower half,50898,29.4,27,0.05,7.2
+median of compared flaws,Low or Medium,upper half,31583,18.2,15,0.05,4.0

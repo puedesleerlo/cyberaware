@@ -1,0 +1,23 @@
+table_name,column_name,measure,cleaning,before_cleaning,after_cleaning
+epss_scores,"cve_id, score_date",duplicate rows,highest score kept,0,0
+epss_scores,epss,data type,converted to number,text,numeric
+epss_scores,percentile,data type,converted to number,text,numeric
+epss_scores,score_date,data type,converted to date,text,date
+kev,cve_id,duplicate rows,earliest listing kept,0,0
+kev,date_added,data type,converted to date,text,date
+kev,product,blank text,set to NULL,0,0
+kev,product,null values,blank text set to NULL,0,0
+kev,vendor_project,blank text,set to NULL,0,0
+kev,vendor_project,null values,blank text set to NULL,0,0
+nvd_affected,"cve_id, vendor, product",duplicate rows,one row kept,83930,0
+nvd_affected,product,blank or placeholder text,"n/a, na, unknown, - and * set to NULL",13443,0
+nvd_affected,product,null values,placeholders set to NULL,1050,14414
+nvd_affected,vendor,blank or placeholder text,"n/a, na, unknown, - and * set to NULL",20160,0
+nvd_affected,vendor,null values,placeholders set to NULL,1050,21072
+nvd_cve,cve_id,duplicate rows,one row kept per CVE,0,0
+nvd_cve,description,blank text,set to NULL,0,0
+nvd_cve,description,null values,blank text set to NULL,0,0
+nvd_cve,published,data type,converted to timestamp,text,timestamp without time zone
+nvd_cve_product,"cve_id, vendor, product",duplicate rows,"one row kept per CVE, vendor and product",359168,0
+nvd_cvss,base_score,data type,converted to number,text,numeric
+nvd_cvss,"cve_id, cvss_version, source, source_type",duplicate rows,highest score kept,0,0

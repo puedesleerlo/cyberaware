@@ -1,0 +1,16 @@
+table_name,check_name,severity,rows_checked,rows_failed,action
+clean.epss_scores,population record with no score the day after,info,177947,4924,none yet; the first score within 30 days is the fallback
+clean.epss_scores,table is empty,critical,5425332,0,stop
+clean.kev,table is empty,critical,1786,0,stop
+clean.nvd_affected,table is empty,critical,409003,0,stop
+clean.nvd_cve,population record with no CVSS score,info,177947,3814,none; cannot be ranked by CVSS
+clean.nvd_cve,population record with no NVD product list,info,177947,73743,none; question 3 is about recovering these
+clean.nvd_cve,status Rejected,info,193655,5357,kept; in_population is false
+clean.nvd_cve,table is empty,critical,193655,0,stop
+clean.nvd_cve_product,table is empty,critical,272626,0,stop
+clean.nvd_cvss,table is empty,critical,281253,0,stop
+raw.epss_scores,score or percentile not a number,warning,5425332,0,row left out of clean.epss_scores
+raw.kev,CVE number or date not in the expected form,warning,1786,0,row left out of clean.kev
+raw.nvd_cpe,product identifier not in the CPE form,warning,631794,0,row left out of clean.nvd_cve_product
+raw.nvd_cve,CVE number or date not in the expected form,warning,193655,0,row left out of clean.nvd_cve
+raw.nvd_cvss,"score not a number from 0 to 10, or key missing",warning,281253,0,row left out of clean.nvd_cvss
