@@ -119,7 +119,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--lead);margin:0;curso
 @media(max-width:600px){.mx{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mx .corner{display:none}.mx .rowh{grid-column:1/-1;margin-top:8px}}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,56px)}
 @media(max-width:899px){.two{grid-template-columns:minmax(0,1fr)}}
-#q3s,#q3f{min-height:330px}
+#rcs,#rcf{min-height:330px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
@@ -228,7 +228,7 @@ footer a{color:var(--yellow)}
       </svg>
     </div>
     <div class="kpis">
-      <div><b data-k="pop">…</b><span>flaws published by NVD, January 2024 to October 2026</span></div>
+      <div><b data-k="pop">…</b><span>flaws published by NVD during <span data-k="studyPeriod">the study period</span></span></div>
       <div><b data-k="exp">…</b><span>later exploited: listed in KEV after their first score (<span data-k="expRate"></span> of all)</span></div>
       <div><b data-k="noListPct">…</b><span>have no NVD product list (<span data-k="noList"></span> flaws)</span></div>
       <div><b data-k="inKev">…</b><span>in CISA's KEV catalog; <span data-k="kevEarly"></span> were there the day after publication</span></div>
@@ -236,7 +236,7 @@ footer a{color:var(--yellow)}
   </div>
 </header>
 
-<nav class="nav band" style="padding-block:0"><div class="scroll"><a href="#q1">Q1 Which score</a><a href="#q2">Q2 Disagreement</a><a href="#q3">Q3 Missing products</a><a href="#q4">Q4 Vendors</a><a href="#act">What to do</a><a href="#pipe">Pipeline</a></div></nav>
+<nav class="nav band" style="padding-block:0"><div class="scroll"><a href="#q1">Q1 Which score</a><a href="#q2">Q2 Disagreement</a><a href="#fill">Before Q3: missing products</a><a href="#q3">Q3 Vendors</a><a href="#act">What to do</a><a href="#pipe">Pipeline</a></div></nav>
 <p id="status">Reading the result tables from <code>report/results/</code>…</p>
 
 <section id="q1">
@@ -279,9 +279,9 @@ footer a{color:var(--yellow)}
 
     <div class="block">
       <h3 id="q1qt">Quarter by quarter the lead swings</h3>
-      <p class="sub">Later-exploited flaws caught at a 5% budget, by quarter of publication. n is the quarter's later-exploited flaws; with 13 to 45 a quarter, single quarters are noisy. 2026-Q4 is October only.</p>
+      <p class="sub">Later-exploited flaws caught at a 5% budget, by quarter of publication. n is the quarter's later-exploited flaws. The first and last quarters may cover only part of a quarter, depending on the study dates.</p>
       <p class="key"><span><i class="sw lead-b"></i>CVSS</span><span><i class="sw quiet-b"></i>Early EPSS</span></p>
-      <div class="fig" id="q1q"><svg role="img" aria-label="Dumbbell chart: CVSS and early EPSS capture at a 5% budget for each of 12 quarters"></svg></div>
+      <div class="fig" id="q1q"><svg role="img" aria-label="Dumbbell chart: CVSS and early EPSS capture at a 5% budget by quarter"></svg></div>
       <p class="src">From <code>serve.q1_capture</code> (<code>report/results/q1_capture.csv</code>). Fractions come from ties at the budget line, counted as the share of the tied group that fits.</p>
     </div>
   </div></div>
@@ -324,7 +324,7 @@ footer a{color:var(--yellow)}
   </div></div>
 </section>
 
-<section id="q3">
+<section id="fill">
   <div class="open">
     <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
       <rect y="226" width="640" height="34" class="f1"/>
@@ -338,40 +338,40 @@ footer a{color:var(--yellow)}
       <text x="580" y="70" class="f3" style="font:800 64px Montserrat,Arial,sans-serif;stroke:none">?</text>
     </svg>
     <div class="panel">
-      <h2><small>Recover</small>Products</h2>
+      <h2><small>Before Q3, fill in</small>Products</h2>
       <hr>
-      <p><b>Filling the missing product lists.</b> <span data-k="noListPct"></span> of recent records (<span data-k="noList"></span>) have no NVD product list. Can the names reporters write, or the description alone, be mapped to NVD's identifiers?</p>
+      <p><b>A missing-data step, not a question.</b> <span data-k="noListPct"></span> of recent records (<span data-k="noList"></span>) have no NVD product list, so Q3 could not name their vendor. Before Q3 counts vendors, the pipeline maps the names reporters write, or the description alone, to NVD's identifiers, and tests each method on flaws that do have a list.</p>
     </div>
   </div>
   <div class="band"><div class="wrap">
     <div class="two">
       <div>
         <h3>Rules win with reporters' names; the LLM wins from descriptions</h3>
-        <p class="sub" id="q3sub"></p>
-        <div class="seg" id="q3seg" role="group" aria-label="Which answer counts as right">
+        <p class="sub" id="rcsub"></p>
+        <div class="seg" id="rcseg" role="group" aria-label="Which answer counts as right">
           <button type="button" data-v="vendor" aria-pressed="true">Right vendor</button>
           <button type="button" data-v="product" aria-pressed="false">Right vendor and product</button>
         </div>
         <p class="key"><span><i class="sw lead-b"></i>Rules learned from NVD</span><span><i class="sw hot-b"></i>LLM (Claude Haiku)</span></p>
-        <div class="fig" id="q3s"><svg role="img" aria-label="Slope chart: accuracy of rules and the LLM with reporter names and with the description only"></svg></div>
+        <div class="fig" id="rcs"><svg role="img" aria-label="Slope chart: accuracy of rules and the LLM with reporter names and with the description only"></svg></div>
       </div>
       <div>
-        <h3 id="q3ft">Recovery gives a vendor to most flaws with no product list</h3>
+        <h3 id="rcft">Filling in gives a vendor to most flaws with no product list</h3>
         <p class="sub">Where the flaws with no NVD product list went: each input gets its better method, the rules for reporters' names and the LLM for descriptions.</p>
-        <div class="fig" id="q3f"><svg role="img" aria-label="Flow diagram: flaws with no product list, by input, to recovered by rules, recovered by the LLM, or still no vendor"></svg></div>
+        <div class="fig" id="rcf"><svg role="img" aria-label="Flow diagram: flaws with no product list, by input, to recovered by rules, recovered by the LLM, or still no vendor"></svg></div>
       </div>
     </div>
     <div class="block scroll">
       <table class="stack">
         <thead><tr><th>Input</th><th>Method</th><th class="n">Answered</th><th class="n">Vendor right</th><th class="n">Vendor and product right</th></tr></thead>
-        <tbody id="q3tb"></tbody>
+        <tbody id="rctb"></tbody>
       </table>
     </div>
-    <p class="src">Accuracy on 2,000 test flaws that do have an NVD product list, scored against that list. From <code>serve.q3_accuracy</code> and the recovery counts in <code>match_quality.csv</code>.</p>
+    <p class="src">Accuracy on 2,000 test flaws that do have an NVD product list, scored against that list. From <code>serve.recovery_accuracy</code> and the recovery counts in <code>match_quality.csv</code>.</p>
   </div></div>
 </section>
 
-<section id="q4">
+<section id="q3">
   <div class="open">
     <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
       <rect y="226" width="640" height="34" class="f1"/>
@@ -388,21 +388,21 @@ footer a{color:var(--yellow)}
   </div>
   <div class="band"><div class="wrap">
     <h3>Infrastructure vendors are exploited at <span data-k="hotLo"></span> to <span data-k="hotHi"></span> times the average</h3>
-    <p class="sub" id="q4sub"></p>
-    <div class="seg" id="q4seg" role="group" aria-label="Sort the vendors">
+    <p class="sub" id="q3sub"></p>
+    <div class="seg" id="q3seg" role="group" aria-label="Sort the vendors">
       <button type="button" data-v="count" aria-pressed="true">Most exploited flaws</button>
       <button type="button" data-v="rate" aria-pressed="false">Highest rate</button>
     </div>
     <div class="vhead"><span>Vendor</span><span>Later-exploited flaws</span><span></span><span>Share of the vendor's flaws later exploited; line is the average, <span data-k="expRate"></span></span><span></span></div>
-    <div id="q4rows"></div>
-    <p class="src">Highlighted: vendors at five times the average or more. "All flaws" counts every population flaw that names the vendor, on its NVD list or recovered. From <code>serve.q4_top_vendors</code>.</p>
+    <div id="q3rows"></div>
+    <p class="src">Highlighted: vendors at five times the average or more. "All flaws" counts every population flaw that names the vendor, on its NVD list or recovered. From <code>serve.q3_top_vendors</code>.</p>
 
     <div class="block">
-      <h3 id="q4ut">Recovery narrows the share of flaws with no vendor</h3>
-      <p class="sub">Share of each year's flaws with no NVD product list, and with no vendor after recovery (Q3). The gap grew as NIST's backlog grew.</p>
+      <h3 id="q3ut">Recovery narrows the share of flaws with no vendor</h3>
+      <p class="sub">Share of each year's flaws with no NVD product list, and with no vendor after the missing products are filled in. The gap grew as NIST's backlog grew.</p>
       <p class="key"><span><i class="kd b"></i>No NVD product list</span><span><i class="kd a"></i>No vendor after recovery</span></p>
-      <div id="q4u"></div>
-      <p class="src">From <code>serve.q4_unknown_vendor</code> (<code>report/results/q4_unknown_vendor.csv</code>).</p>
+      <div id="q3u"></div>
+      <p class="src">From <code>serve.q3_unknown_vendor</code> (<code>report/results/q3_unknown_vendor.csv</code>).</p>
     </div>
   </div></div>
 </section>
@@ -445,7 +445,7 @@ footer a{color:var(--yellow)}
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p><b>Sources.</b> <a href="https://nvd.nist.gov/vuln/data-feeds">NVD</a> yearly files (NIST), <a href="https://www.first.org/epss/">EPSS</a> daily files (FIRST) and the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">KEV catalog</a> (CISA), downloaded on 19 November 2026. Population: every non-rejected CVE that NVD published from 1 January 2024 to 31 October 2026. Early EPSS is the score the day after publication; later exploited means listed in KEV after that date.</p>
+  <p><b>Sources.</b> <a href="https://nvd.nist.gov/vuln/data-feeds">NVD</a> yearly files (NIST), <a href="https://www.first.org/epss/">EPSS</a> daily files (FIRST) and the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">KEV catalog</a> (CISA). Population: every non-rejected CVE that NVD published during <span data-k="studyPeriod">the study period</span>. Early EPSS is the score the day after publication, or the first available score within 30 days; later exploited means listed in KEV after the early score, through <span data-k="dataEnd">the data cutoff</span>.</p>
   <p>CyberAware, Team 8, 95-815 Data Engineering, Fall 2026 Mini 2.</p>
 </div></footer>
 
@@ -453,7 +453,7 @@ footer a{color:var(--yellow)}
 <script>
 {
 const DATA = "../report/results/";
-const FILES = ["flaw_summary", "q1_curve", "q1_capture", "q1_high_critical", "q2_disagreement", "q2_median", "q3_accuracy", "match_quality", "q4_top_vendors", "q4_unknown_vendor", "dq_quality_log"];
+const FILES = ["flaw_summary", "q1_curve", "q1_capture", "q1_high_critical", "q2_disagreement", "q2_median", "recovery_accuracy", "match_quality", "q3_top_vendors", "q3_unknown_vendor", "dq_quality_log"];
 const $ = id => document.getElementById(id);
 const esc = v => String(v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
 const n0 = d3.format(","), n1 = d3.format(",.1f"), f0 = d3.format(".0f"), f1 = d3.format(".1f"), f2 = d3.format(".2f");
@@ -489,6 +489,8 @@ function toggle(id, onPick) {
 }
 
 function build(D) {
+  const dates = D.run_config[0];
+  const studyPeriod = dates ? `${dates.study_start_date} to ${dates.study_end_date}` : "the study period";
   const fs = D.flaw_summary[0];
   const compared = fs.compared, expC = fs.later_exploited_compared, pop = fs.population;
   const avgPop = fs.later_exploited / pop * 100, avgC = expC / compared * 100;
@@ -498,16 +500,17 @@ function build(D) {
   const noList = D.dq_quality_log.find(d => d.check_name === "population record with no NVD product list");
   const mq = k => D.match_quality.find(d => d.measure.includes(k));
   const rec = mq("given a recovered product"), recN = mq("reporter names"), recD = mq("description only");
-  const acc = (i, m) => D.q3_accuracy.find(d => d.input === i && d.method === m);
+  const acc = (i, m) => D.recovery_accuracy.find(d => d.input === i && d.method === m);
   const q2get = (sp, c, e) => D.q2_disagreement.find(d => d.split === sp && d.cvss_group === c && d.early_epss_group === e);
   const hcUp = q2get("EPSS percentile", "High or Critical", "upper half"), hcLo = q2get("EPSS percentile", "High or Critical", "lower half");
-  const vend = D.q4_top_vendors.map(d => ({...d, rate: d.later_exploited / d.all_flaws * 100}));
+  const vend = D.q3_top_vendors.map(d => ({...d, rate: d.later_exploited / d.all_flaws * 100}));
   vend.forEach(d => { d.x = d.rate / avgPop; });
   const hot = vend.filter(d => d.x >= 5).sort((a, b) => b.x - a.x);
   const nice = v => ({vmware: "VMware"})[v] || v.charAt(0).toUpperCase() + v.slice(1);
   const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
   const K = {
+    studyPeriod, dataEnd: dates ? dates.data_end_date : "the data cutoff",
     pop: n0(pop), exp: n0(fs.later_exploited), expRate: p2(avgPop), avgC: p2(avgC),
     noList: n0(noList.rows_failed), noListPct: p0(noList.rows_failed / noList.rows_checked * 100),
     inKev: n0(fs.in_kev), kevEarly: n0(fs.in_kev - fs.later_exploited), kevEarlyPct: p0((fs.in_kev - fs.later_exploited) / fs.in_kev * 100),
@@ -526,7 +529,7 @@ function build(D) {
     {k: "early EPSS", label: "Early EPSS", c: "quiet", w: 3.5}
   ];
   const lose = curve.get("CVSS").filter(d => d.budget_pct < 100 && at("early EPSS", d.budget_pct).caught_pct > d.caught_pct);
-  $("q1sub").textContent = `${n0(compared)} flaws with both scores, published from January 2024 to October 2026; ${n0(expC)} were later exploited. Early EPSS leads at ${lose.length ? lose.length + " of 99 budgets (" + lose.map(d => d.budget_pct + "%").join(", ") + ")" : "no budget"}. Drag the budget to compare.`;
+  $("q1sub").textContent = `${n0(compared)} flaws with both scores, published during ${studyPeriod}; ${n0(expC)} were later exploited. Early EPSS leads at ${lose.length ? lose.length + " of 99 budgets (" + lose.map(d => d.budget_pct + "%").join(", ") + ")" : "no budget"}. Drag the budget to compare.`;
   $("rd").innerHTML = SER.map((s, i) => `<dt><i class="sw ${s.c}-b${s.dash ? " dash" : ""}"></i>${s.label}</dt><dd id="rv${i}"></dd><small id="rn${i}"></small>`).join("");
   let budget = 5;
   const q1fig = $("q1curve");
@@ -633,15 +636,15 @@ function build(D) {
   toggle("q2seg", v => { split = v; drawQ2(); });
   drawQ2();
 
-  // Q3: slope chart of accuracy
-  const testN = d3.max(D.q3_accuracy, d => d.test_flaws), rulesD = acc("description only", "rules");
-  $("q3sub").textContent = `Accuracy on ${n0(testN)} test flaws. From a description, the rules answer only when they find a reliable vendor key (${n0(rulesD.answered)} of ${n0(testN)}), so the LLM wins there.`;
-  let q3m = "vendor";
-  const q3s = $("q3s");
-  const drawQ3 = watch(q3s, (W, H) => {
-    const s = canvas(q3s, W, H), narrow = W < 520;
+  // Before Q3, the missing-product step: slope chart of accuracy
+  const testN = d3.max(D.recovery_accuracy, d => d.test_flaws), rulesD = acc("description only", "rules");
+  $("rcsub").textContent = `Accuracy on ${n0(testN)} test flaws. From a description, the rules answer only when they find a reliable vendor key (${n0(rulesD.answered)} of ${n0(testN)}), so the LLM wins there.`;
+  let rcm = "vendor";
+  const rcs = $("rcs");
+  const drawRc = watch(rcs, (W, H) => {
+    const s = canvas(rcs, W, H), narrow = W < 520;
     const m = {t: 44, r: narrow ? 62 : 124, b: 16, l: narrow ? 62 : 124};
-    const key = q3m === "vendor" ? "vendor_accuracy_pct" : "product_accuracy_pct";
+    const key = rcm === "vendor" ? "vendor_accuracy_pct" : "product_accuracy_pct";
     const xs = {"reporter names": m.l, "description only": W - m.r};
     const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
     [0, 50, 100].forEach(v => {
@@ -665,15 +668,15 @@ function build(D) {
     spread(L, 20, m.t, H - m.b).forEach(d => s.append("text").attr("x", xs["reporter names"] - 12).attr("y", d.y + 5).attr("text-anchor", "end").attr("class", `strong ${d.mm.c}-t`).text(narrow ? p1(d.v) : `${d.mm.label} ${p1(d.v)}`));
     spread(R, 20, m.t, H - m.b).forEach(d => s.append("text").attr("x", xs["description only"] + 12).attr("y", d.y + 5).attr("class", `strong ${d.mm.c}-t`).text(narrow ? p1(d.v) : `${p1(d.v)} ${d.mm.label}`));
   });
-  toggle("q3seg", v => { q3m = v; drawQ3(); });
+  toggle("rcseg", v => { rcm = v; drawRc(); });
   const order = d => (d.input === "reporter names" ? 0 : 2) + (d.method === "rules" ? 0 : 1);
-  $("q3tb").innerHTML = D.q3_accuracy.slice().sort((a, b) => order(a) - order(b)).map(d => `<tr><td>${d.input === "reporter names" ? "Reporters' names" : "Description only"}</td><td>${d.method === "rules" ? "Rules" : "LLM"}</td><td class="n">${esc(n0(d.answered))}</td><td class="n">${esc(n0(d.vendor_right))} (${esc(p1(d.vendor_accuracy_pct))})</td><td class="n">${esc(n0(d.product_right))} (${esc(p1(d.product_accuracy_pct))})</td></tr>`).join("");
+  $("rctb").innerHTML = D.recovery_accuracy.slice().sort((a, b) => order(a) - order(b)).map(d => `<tr><td>${d.input === "reporter names" ? "Reporters' names" : "Description only"}</td><td>${d.method === "rules" ? "Rules" : "LLM"}</td><td class="n">${esc(n0(d.answered))}</td><td class="n">${esc(n0(d.vendor_right))} (${esc(p1(d.vendor_accuracy_pct))})</td><td class="n">${esc(n0(d.product_right))} (${esc(p1(d.product_accuracy_pct))})</td></tr>`).join("");
 
-  // Q3: where the flaws with no product list went
-  $("q3ft").textContent = `Recovery gives a vendor to ${n0(rec.matched)} of the ${n0(rec.total)} flaws with no product list (${p1(rec.matched / rec.total * 100)})`;
-  const q3f = $("q3f");
-  watch(q3f, (W, H) => {
-    const s = canvas(q3f, W, H), narrow = W < 520;
+  // Before Q3: where the flaws with no product list went
+  $("rcft").textContent = `Recovery gives a vendor to ${n0(rec.matched)} of the ${n0(rec.total)} flaws with no product list (${p1(rec.matched / rec.total * 100)})`;
+  const rcf = $("rcf");
+  watch(rcf, (W, H) => {
+    const s = canvas(rcf, W, H), narrow = W < 520;
     const m = {t: 8, b: 8, l: narrow ? 92 : 136, r: narrow ? 92 : 172}, nw = 14, gap = 16;
     const k = (H - m.t - m.b - 2 * gap) / rec.total;
     const x0 = m.l, x1 = W - m.r - nw, xm = (x0 + nw + x1) / 2;
@@ -702,31 +705,34 @@ function build(D) {
     label(right, x1 + nw + 10, "start");
   });
 
-  // Q4: top vendors, count and rate
+  // Q3: top vendors, count and rate
   const top = d3.sum(vend, d => d.later_exploited);
-  $("q4sub").textContent = `${list(hot.map(d => nice(d.vendor)))} had ${K.hotRates} of their flaws later exploited, against ${K.expRate} for all flaws. The ten vendors below hold ${n0(top)} of the ${n0(fs.later_exploited)} later-exploited flaws (${p1(top / fs.later_exploited * 100)}). Their exploited products manage or protect other systems: endpoint managers, firewall and SD-WAN consoles, vCenter and ESXi.`;
-  let q4sort = "count";
-  function drawQ4() {
-    const rows = vend.slice().sort(q4sort === "count" ? (a, b) => a.rank - b.rank : (a, b) => b.rate - a.rate);
+  $("q3sub").textContent = `${list(hot.map(d => nice(d.vendor)))} had ${K.hotRates} of their flaws later exploited, against ${K.expRate} for all flaws. The ten vendors below hold ${n0(top)} of the ${n0(fs.later_exploited)} later-exploited flaws (${p1(top / fs.later_exploited * 100)}). Their exploited products manage or protect other systems: endpoint managers, firewall and SD-WAN consoles, vCenter and ESXi.`;
+  let q3sort = "count";
+  function drawQ3() {
+    const rows = vend.slice().sort(q3sort === "count" ? (a, b) => a.rank - b.rank : (a, b) => b.rate - a.rate);
     const maxN = d3.max(vend, d => d.later_exploited), maxR = d3.max(vend, d => d.rate);
-    $("q4rows").innerHTML = rows.map(d => `<div class="vrow${d.x >= 5 ? " hot" : ""}">
+    $("q3rows").innerHTML = rows.map(d => `<div class="vrow${d.x >= 5 ? " hot" : ""}">
       <span class="vname"><span>${esc(nice(d.vendor))}</span></span>
       <span class="vbar"><i style="width:${(d.later_exploited / maxN * 100).toFixed(1)}%"></i></span>
       <span class="vnum">${esc(n0(d.later_exploited))}</span>
       <span class="vrate"><u style="left:${(avgPop / maxR * 100).toFixed(1)}%"></u><i style="left:${(d.rate / maxR * 100).toFixed(1)}%"></i></span>
       <span class="vx">${esc(p2(d.rate))}<small>${esc(f1(d.x))}× avg, of ${esc(n0(d.all_flaws))}</small></span></div>`).join("");
   }
-  toggle("q4seg", v => { q4sort = v; drawQ4(); });
-  drawQ4();
+  toggle("q3seg", v => { q3sort = v; drawQ3(); });
+  drawQ3();
 
-  // Q4: no vendor, before and after recovery
-  const uv = D.q4_unknown_vendor, umax = Math.ceil(d3.max(uv, d => d.no_product_list_pct) / 10) * 10, lastYear = d3.max(uv, d => d.year);
-  $("q4ut").textContent = uv.every(d => d.no_vendor_after_recovery_pct < d.no_product_list_pct / 2)
+  // Q3: no vendor, before and after recovery
+  const uv = D.q3_unknown_vendor, umax = Math.ceil(d3.max(uv, d => d.no_product_list_pct) / 10) * 10;
+  $("q3ut").textContent = uv.every(d => d.no_vendor_after_recovery_pct < d.no_product_list_pct / 2)
     ? "Recovery more than halves the share of flaws with no vendor, every year"
     : "Recovery narrows the share of flaws with no vendor every year";
-  $("q4u").innerHTML = uv.map(d => {
+  $("q3u").innerHTML = uv.map(d => {
     const a = d.no_vendor_after_recovery_pct, b = d.no_product_list_pct;
-    return `<div class="urow"><b>${esc(d.year)}${d.year === lastYear ? "<small>to October</small>" : ""}</b>
+    const yearStart = `${d.year}-01-01`, yearEnd = `${d.year}-12-31`;
+    const partial = dates && (dates.study_start_date > yearStart || dates.study_end_date < yearEnd);
+    const coverage = partial ? `<small>${esc(dates.study_start_date > yearStart ? dates.study_start_date : yearStart)} to ${esc(dates.study_end_date < yearEnd ? dates.study_end_date : yearEnd)}</small>` : "";
+    return `<div class="urow"><b>${esc(d.year)}${coverage}</b>
       <span class="utrack"><i class="ubar" style="left:${(a / umax * 100).toFixed(1)}%;width:${((b - a) / umax * 100).toFixed(1)}%"></i><i class="udot b" style="left:${(b / umax * 100).toFixed(1)}%"></i><i class="udot a" style="left:${(a / umax * 100).toFixed(1)}%"></i></span>
       <span class="uval">${esc(p1(b))} → <b>${esc(p1(a))}</b><small>${esc(n0(d.no_product_list))} → ${esc(n0(d.no_vendor_after_recovery))} of ${esc(n0(d.flaws))}</small></span></div>`;
   }).join("") + `<div class="urow ut"><span></span><span class="utrack">${d3.range(0, umax + 1, 20).map(v => `<em style="left:${(v / umax * 100).toFixed(1)}%">${v}%</em>`).join("")}</span><span></span></div>`;
@@ -739,8 +745,12 @@ function build(D) {
   $("dqb").innerHTML = D.dq_quality_log.map(d => `<tr><td><code>${esc(d.table_name)}</code></td><td>${esc(d.check_name)}</td><td><span class="sev ${esc(d.severity)}">${esc(d.severity)}</span></td><td class="n">${esc(n0(d.rows_checked))}</td><td class="n">${esc(n0(d.rows_failed))}</td><td>${esc(d.action)}</td></tr>`).join("");
 }
 
-Promise.all(FILES.map(f => d3.csv(DATA + f + ".csv", d3.autoType))).then(
-  tables => { status.hidden = true; build(Object.fromEntries(FILES.map((f, i) => [f, tables[i]]))); },
+Promise.all([
+  Promise.all(FILES.map(f => d3.csv(DATA + f + ".csv", d3.autoType))),
+  // Older committed results predate run_config.csv; keep them readable with neutral labels.
+  d3.csv(DATA + "run_config.csv").catch(err => { if (err.message.startsWith("404")) return []; throw err; })
+]).then(
+  ([tables, run_config]) => { status.hidden = true; build({...Object.fromEntries(FILES.map((f, i) => [f, tables[i]])), run_config}); },
   err => {
     status.className = "err";
     status.textContent = `Could not read the result tables (${err.message}). Serve the project folder instead of opening the file: run "uv run python -m http.server 8000" from the project root and open http://localhost:8000/dashboard/. The tables come from pipeline/analyze.py and pipeline/load.py.`;

@@ -1,27 +1,44 @@
 """Step 3: load the CSV files into PostgreSQL, measure, clean, measure again and run the checks.
 
 Run from the project root: uv run python pipeline/load.py
+(pipeline/manage.py runs it with CYBERAWARE_DATA_DIR and CYBERAWARE_REPORT_DIR set).
 
 The connection comes from the standard PostgreSQL variables (PGHOST, PGPORT, PGUSER,
 PGPASSWORD, PGDATABASE). Everything runs in one transaction: if any step fails, or a
 critical check fails, the database stays as it was. Then the three dq tables (before_after,
 quality_log, profile) are written to report/results/ as CSV, next to the serving results.
+clean.run_config keeps the dates and, when manage.py runs the step, the snapshot ID, the
+SHA-256 of its manifest and the run configuration (exact, subset or refresh).
 """
 import sys
 from pathlib import Path
 
 import psycopg
 
+from config import DateConfig, data_dir, report_dir, run_metadata
+
+config = DateConfig.from_env()
+metadata = run_metadata()
+config.check_prepared(data_dir() / "prepared/run_config.json", metadata)
+print("dates:", config.as_dict(), "snapshot:", metadata or "none (run by hand)")
+
 csv_files = {
-    "raw.kev": next(Path("data/raw").rglob("known_exploited_vulnerabilities.csv")),
-    "raw.epss_scores": Path("data/prepared/epss_scores.csv"),
-    "raw.nvd_cve": Path("data/prepared/nvd_cve.csv"),
-    "raw.nvd_cvss": Path("data/prepared/nvd_cvss.csv"),
-    "raw.nvd_cpe": Path("data/prepared/nvd_cpe.csv"),
-    "raw.nvd_affected": Path("data/prepared/nvd_affected.csv"),
+    "raw.kev": next((data_dir() / "raw").rglob("known_exploited_vulnerabilities.csv")),
+    "raw.epss_scores": data_dir() / "prepared/epss_scores.csv",
+    "raw.nvd_cve": data_dir() / "prepared/nvd_cve.csv",
+    "raw.nvd_cvss": data_dir() / "prepared/nvd_cvss.csv",
+    "raw.nvd_cpe": data_dir() / "prepared/nvd_cpe.csv",
+    "raw.nvd_affected": data_dir() / "prepared/nvd_affected.csv",
 }
 
 with psycopg.connect() as connection:
+    connection.execute("CREATE TEMP TABLE run_config (study_start_date date, study_end_date date, "
+                       "data_end_date date, snapshot_id text, manifest_sha256 text, run_configuration text) "
+                       "ON COMMIT DROP")
+    connection.execute("INSERT INTO run_config VALUES (%s, %s, %s, %s, %s, %s)",
+                       (config.study_start_date, config.study_end_date, config.data_end_date,
+                        metadata.get("snapshot_id"), metadata.get("manifest_sha256"),
+                        metadata.get("run_configuration")))
     connection.execute(Path("pipeline/1_raw_tables.sql").read_text())
     for table, path in csv_files.items():
         with connection.cursor().copy(f"COPY {table} FROM STDIN (FORMAT csv, HEADER true)") as copy:
@@ -56,11 +73,12 @@ with psycopg.connect() as connection:
     if any(severity == "critical" and failed > 0 for _, _, severity, _, failed, _ in log):
         sys.exit("\nA critical check failed. Nothing was changed in the database.")
 
-    Path("report/results").mkdir(parents=True, exist_ok=True)
+    results = report_dir() / "results"
+    results.mkdir(parents=True, exist_ok=True)
     for table in ["before_after", "quality_log", "profile"]:
-        with open(f"report/results/dq_{table}.csv", "wb") as f:
+        with open(results / f"dq_{table}.csv", "wb") as f:
             with connection.cursor().copy(
                     f"COPY (SELECT * FROM dq.{table} ORDER BY 1, 2, 3) TO STDOUT (FORMAT csv, HEADER true)") as copy:
                 for block in copy:
                     f.write(block)
-    print("\nwrote dq_before_after.csv, dq_quality_log.csv and dq_profile.csv to report/results")
+    print("\nwrote dq_before_after.csv, dq_quality_log.csv and dq_profile.csv to", results)

@@ -1,6 +1,7 @@
 """Step 2: turn the downloaded files into CSV files that PostgreSQL can load.
 
 Run from the project root: uv run python pipeline/prepare.py
+(pipeline/manage.py runs it in a snapshot's working folder: CYBERAWARE_DATA_DIR).
 
 NVD is nested JSON, so the fields the questions use are flattened into four CSV files.
 EPSS repeats every CVE in every daily file (about 308 million rows in total), so only each
@@ -8,17 +9,24 @@ CVE's scores from its publication day to 30 days later are kept.
 """
 import csv
 import gzip
-from pathlib import Path
+import json
 
 import ijson
 import pandas as pd
 
-raw = Path("data/raw")
-out = Path("data/prepared")
+from config import DateConfig, data_dir, run_metadata
+
+config = DateConfig.from_env()
+print("dates:", config.as_dict())
+start_day = config.study_start_date.isoformat()
+end_day = config.data_end_date.isoformat()
+raw = data_dir() / "raw"
+out = data_dir() / "prepared"
 out.mkdir(parents=True, exist_ok=True)
 
 # NVD. The yearly files are grouped by the year in the CVE number, not by publication date,
-# so every file is read and a record is kept when it was published in 2024 or later.
+# so every file is read. Keep publications from the study start through the data cutoff;
+# load.py separately marks the study population using the study end date.
 # Each file is read as a stream, because the largest one is 566 MB of JSON.
 published = {}  # CVE number -> publication date, used below to select the EPSS rows
 with (open(out / "nvd_cve.csv", "w", newline="", encoding="utf-8") as cve_file,
@@ -34,7 +42,7 @@ with (open(out / "nvd_cve.csv", "w", newline="", encoding="utf-8") as cve_file,
         with gzip.open(path, "rb") as f:
             for item in ijson.items(f, "vulnerabilities.item"):
                 record = item["cve"]
-                if record["published"] < "2024-01-01":
+                if not start_day <= record["published"][:10] <= end_day:
                     continue
                 cve_id = record["id"]
                 published[cve_id] = record["published"][:10]
@@ -60,8 +68,9 @@ with (open(out / "nvd_cve.csv", "w", newline="", encoding="utf-8") as cve_file,
 
 # EPSS. For each daily file, keep the rows of CVEs published 0 to 30 days before the file's date.
 # The first line of each file is a comment, and the date comes from the file name.
-published = pd.to_datetime(pd.Series(published))
-paths = sorted(raw.rglob("epss_scores-*.csv.gz"))
+published = pd.to_datetime(pd.Series(published, dtype=str))
+paths = sorted(path for path in raw.rglob("epss_scores-*.csv.gz")
+               if start_day <= path.name[12:22] <= end_day)
 kept = 0
 with open(out / "epss_scores.csv", "w", newline="", encoding="utf-8") as f:
     f.write("cve,epss,percentile,score_date\n")
@@ -74,3 +83,6 @@ with open(out / "epss_scores.csv", "w", newline="", encoding="utf-8") as f:
         kept += len(selected)
         if number % 100 == 0 or number == len(paths):
             print("epss:", number, "of", len(paths), "files read,", kept, "rows kept")
+
+# load.py checks this to prevent silently loading files prepared for a different window or snapshot.
+(out / "run_config.json").write_text(json.dumps({**config.as_dict(), **run_metadata()}, indent=2) + "\n")

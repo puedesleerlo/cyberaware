@@ -4,7 +4,7 @@ clean.epss_scores,table is empty,critical,5425332,0,stop
 clean.kev,table is empty,critical,1786,0,stop
 clean.nvd_affected,table is empty,critical,409003,0,stop
 clean.nvd_cve,population record with no CVSS score,info,177947,3814,none; cannot be ranked by CVSS
-clean.nvd_cve,population record with no NVD product list,info,177947,73743,none; question 3 is about recovering these
+clean.nvd_cve,population record with no NVD product list,info,177947,73743,"filled in by transform.py (rules, else the LLM) before Q3 counts vendors"
 clean.nvd_cve,status Rejected,info,193655,5357,kept; in_population is false
 clean.nvd_cve,table is empty,critical,193655,0,stop
 clean.nvd_cve_product,table is empty,critical,272626,0,stop

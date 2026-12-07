@@ -63,9 +63,9 @@ WHERE c.in_population
 
 ALTER TABLE integrated.recovery_targets ADD PRIMARY KEY (cve_id);
 
--- 4. The test sample for Q3: 2,000 population flaws that have both an NVD product list and
---    reporter names, so each method's answer can be checked against the list. Ordering by
---    md5 gives the same pseudo-random sample on every run. Nothing below learns from it.
+-- 4. The test sample for the product recovery: 2,000 population flaws that have both an NVD
+--    product list and reporter names, so each method's answer can be checked against the list.
+--    Ordering by md5 gives the same pseudo-random sample on every run. Nothing below learns from it.
 CREATE TABLE integrated.match_sample AS
 SELECT c.cve_id, c.description, r.reporter_names
 FROM clean.nvd_cve c
@@ -253,7 +253,7 @@ ALTER TABLE integrated.kev_vendors ADD PRIMARY KEY (vendor_project);
 -- 9. What the LLM is asked (pipeline/transform.py): the test sample twice, once with the
 --    reporter names and once with the description only, and the recovery targets that have no
 --    reporter names, from their description. On the test sample the LLM was the more accurate
---    method from the description alone (serve.q3_accuracy), so it recovers those targets.
+--    method from the description alone (serve.recovery_accuracy), so it recovers those targets.
 CREATE TABLE integrated.llm_requests AS
 SELECT cve_id, 'reporter names' AS input, reporter_names, description FROM integrated.match_sample
 UNION ALL
