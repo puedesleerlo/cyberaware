@@ -1,15 +1,20 @@
--- Serving tables: one row per flaw with every field the questions use (serve.flaw), the vendors
--- of each flaw (serve.flaw_vendor), and the result tables that answer the four questions.
+-- Serving tables: the products recovered for flaws with no NVD product list (the missing-data
+-- step that Q3 needs), one row per flaw with every field the questions use (serve.flaw), the
+-- vendors of each flaw (serve.flaw_vendor), and the result tables that answer the three questions.
 -- Rebuilt from the clean and integrated tables every time.
 
 DROP SCHEMA IF EXISTS serve CASCADE;
 CREATE SCHEMA serve;
 
--- Q3 first, because its result decides how missing products are recovered.
+CREATE TABLE serve.run_config AS TABLE clean.run_config;
+
+-- Missing products. 41% of population flaws have no NVD product list, so Q3 (vendors) could not
+-- count them. Before Q3 is answered they are filled in, the way a cleaning step fills missing
+-- values: first the two methods are tested, then each input gets the more accurate one.
 -- Each method's answer for the 2,000 test flaws, checked against the flaw's NVD product list.
 -- An answer is right when its key matches the key of a vendor (or vendor and product) on the list.
 -- No answer counts as wrong.
-CREATE TABLE serve.q3_answers AS
+CREATE TABLE serve.recovery_test AS
 WITH answers AS (
     SELECT cve_id, 'rules' AS method, 'reporter names' AS input, vendor, product FROM integrated.rule_names
     UNION ALL
@@ -30,9 +35,9 @@ CROSS JOIN (VALUES ('rules', 'reporter names'), ('LLM', 'reporter names'),
                    ('rules', 'description only'), ('LLM', 'description only')) AS m(method, input)
 LEFT JOIN answers a ON a.cve_id = s.cve_id AND a.method = m.method AND a.input = m.input;
 
-ALTER TABLE serve.q3_answers ADD PRIMARY KEY (cve_id, method, input);
+ALTER TABLE serve.recovery_test ADD PRIMARY KEY (cve_id, method, input);
 
-CREATE TABLE serve.q3_accuracy AS
+CREATE TABLE serve.recovery_accuracy AS
 SELECT input, method,
        count(*)                                                        AS test_flaws,
        count(vendor)                                                   AS answered,
@@ -40,12 +45,12 @@ SELECT input, method,
        count(*) FILTER (WHERE product_right)                           AS product_right,
        round(100.0 * count(*) FILTER (WHERE vendor_right) / count(*), 1)  AS vendor_accuracy_pct,
        round(100.0 * count(*) FILTER (WHERE product_right) / count(*), 1) AS product_accuracy_pct
-FROM serve.q3_answers
+FROM serve.recovery_test
 GROUP BY input, method
 ORDER BY input DESC, method DESC;
 
 -- Recovered products for the population flaws with no NVD product list. Each input gets the
--- method that was more accurate on it in the test sample (serve.q3_accuracy):
+-- method that was more accurate on it in the test sample (serve.recovery_accuracy):
 --   reporter names    the rules (95.4% of vendors right, against 83.4% for the LLM)
 --   description only  the LLM (79.8% against 50.5% for the rules). Its vendor is kept only when
 --                     NVD's product lists use that vendor, and is written as NVD writes it.
@@ -286,10 +291,10 @@ FROM serve.flaw f, m
 WHERE f.in_score_comparison
 GROUP BY m.median_early_epss;
 
--- Q4a. The ten vendors with the most later-exploited flaws. An exploited flaw's vendor is the
+-- Q3a. The ten vendors with the most later-exploited flaws. An exploited flaw's vendor is the
 -- NVD vendor that CISA's spelling was matched to; each vendor's total counts every population
 -- flaw that names it, on the NVD product list or recovered.
-CREATE TABLE serve.q4_top_vendors AS
+CREATE TABLE serve.q3_top_vendors AS
 WITH exploited AS (
     SELECT kev_vendor AS vendor, count(*) AS later_exploited
     FROM serve.flaw
@@ -309,9 +314,9 @@ LEFT JOIN totals t USING (vendor)
 ORDER BY rank
 LIMIT 10;
 
--- Q4b. Each year, the share of flaws with no vendor: before recovery (no NVD product list)
--- and after recovery.
-CREATE TABLE serve.q4_unknown_vendor AS
+-- Q3b. Each year, the share of flaws with no vendor: before the missing products are filled
+-- in (no NVD product list) and after.
+CREATE TABLE serve.q3_unknown_vendor AS
 SELECT year,
        count(*)                                                                         AS flaws,
        count(*) FILTER (WHERE vendor_source IS DISTINCT FROM 'NVD product list')        AS no_product_list,
@@ -323,7 +328,7 @@ GROUP BY year
 ORDER BY year;
 
 -- KEV vendor spellings and their KEV flaws, by the rule that matched them (report Table 6), and
--- how many of those flaws have an NVD record published since 2024 (the rest predate our NVD data).
+-- how many of those flaws have an NVD record in the configured data window.
 CREATE TABLE serve.kev_vendor_match AS
 SELECT kv.matched_by,
        count(DISTINCT kv.vendor_project) AS spellings,

@@ -4,24 +4,31 @@ Run from the project root, after load.py: uv run python pipeline/transform.py
 
 1. 6_integrate.sql lines up the sources: early EPSS dates, product names recovered by rules,
    KEV vendor spellings matched to NVD vendors.
-2. A large language model (LLM) names the product of each flaw in the Q3 test sample, so it can
-   be compared with the rules, and of each flaw that has no product list and no reporter names,
+2. A large language model (LLM) names the product of each flaw in the recovery test sample, so it
+   can be compared with the rules, and of each flaw that has no product list and no reporter names,
    the case where it beat the rules. The model is Claude Haiku, called through the Claude Code
    command line (`claude -p`), 40 records per call. Its answers are saved as a raw file,
-   data/raw/llm/llm_answers.csv, which upload.py copies to S3 like the downloads. Records already
-   in that file are not sent again: with the file in place, a re-run makes no LLM calls and
-   gives the same result.
-3. 7_serve.sql builds the serving tables that answer the four questions.
+   <data folder>/raw/llm/llm_answers.csv, which is part of the snapshot published to S3. Records
+   already in that file are not sent again: with the file in place, a re-run makes no LLM calls
+   and gives the same result. With CYBERAWARE_LLM_CALLS=0 (manage.py --mode reproduce) no call
+   is made at all, and a request missing from the file stops the step. Any request still without
+   an answer after the calls also stops it, before the serving tables are built.
+3. 7_serve.sql fills in the missing products (a missing-data step: Q3 counts vendors, and 41% of
+   flaws have no NVD product list) and builds the serving tables that answer the three questions.
 """
 import csv
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import psycopg
 
-answers_path = Path("data/raw/llm/llm_answers.csv")
-answers_path.parent.mkdir(parents=True, exist_ok=True)
+from config import data_dir
+
+answers_path = data_dir() / "raw/llm/llm_answers.csv"
+llm_calls = os.environ.get("CYBERAWARE_LLM_CALLS", "1") != "0"
 
 with psycopg.connect() as connection:
     connection.execute(Path("pipeline/6_integrate.sql").read_text())
@@ -40,6 +47,11 @@ batches = [[r for r in todo if r[1] == kind][i:i + 40]
            for kind in ("reporter names", "description only")
            for i in range(0, sum(1 for r in todo if r[1] == kind), 40)]
 print(f"LLM: {len(requests)} requests, {len(todo)} not answered yet, {len(batches)} calls")
+if todo and not llm_calls:
+    sys.exit(f"{len(todo)} of {len(requests)} LLM requests have no answer in {answers_path} (first: {todo[0][0]}, "
+             f"{todo[0][1]}), and this run may not call the LLM. The snapshot's LLM answers do not cover "
+             "these inputs: reproduce it with its recorded dates, or build a new snapshot with --mode refresh.")
+answers_path.parent.mkdir(parents=True, exist_ok=True)
 
 instructions = (
     "Each item in the JSON array below is a software vulnerability record from the US National "
@@ -82,6 +94,14 @@ with open(answers_path, "a", newline="", encoding="utf-8") as f:
             f.flush()
         print(f"  {min(start + 6, len(batches))} of {len(batches)} calls done")
 
+if todo:
+    with open(answers_path, newline="", encoding="utf-8") as f:
+        answered = {(row["cve_id"], row["input"]) for row in csv.DictReader(f)}
+    missing = sum(1 for request in requests if (request[0], request[1]) not in answered)
+    if missing:
+        sys.exit(f"{missing} LLM requests are still without an answer. The answers received are saved in "
+                 f"{answers_path}; run the step again to ask for the rest.")
+
 # 3. Load the answers and build the serving tables, in one transaction.
 with psycopg.connect() as connection:
     connection.execute("DROP TABLE IF EXISTS integrated.llm_answers; "
@@ -91,7 +111,7 @@ with psycopg.connect() as connection:
     connection.execute(Path("pipeline/7_serve.sql").read_text())
     print("built the serving tables\n")
 
-    for table in ("serve.q1_capture", "serve.q2_disagreement", "serve.q3_accuracy", "serve.q4_top_vendors"):
+    for table in ("serve.recovery_accuracy", "serve.q1_capture", "serve.q2_disagreement", "serve.q3_top_vendors"):
         cursor = connection.execute(f"SELECT * FROM {table}")
         print(table)
         print("  " + " | ".join(column.name for column in cursor.description))

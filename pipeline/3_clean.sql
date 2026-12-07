@@ -8,19 +8,24 @@
 DROP SCHEMA IF EXISTS clean CASCADE;
 CREATE SCHEMA clean;
 
+-- Persist the resolved dates supplied by load.py for all downstream steps.
+CREATE TABLE clean.run_config AS TABLE pg_temp.run_config;
+
 -- NVD: one row per CVE. in_population marks the records the questions study:
--- published from 1 January 2024 to 31 October 2026 and not rejected.
+-- published within the configured study window (inclusive) and not rejected.
 CREATE TABLE clean.nvd_cve AS
 SELECT DISTINCT ON (cve_id)
        cve_id,
        published::timestamp                 AS published,
        vuln_status,
        NULLIF(btrim(description), '')       AS description,
-       published::timestamp >= '2024-01-01' AND published::timestamp < '2026-11-01'
+       published::timestamp >= cfg.study_start_date AND published::timestamp < cfg.study_end_date + 1
            AND vuln_status IS DISTINCT FROM 'Rejected' AS in_population
 FROM raw.nvd_cve
+CROSS JOIN clean.run_config cfg
 WHERE cve_id ~ '^CVE-\d{4}-\d{4,}$'
   AND published ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'
+  AND published::timestamp >= cfg.study_start_date AND published::timestamp < cfg.data_end_date + 1
 ORDER BY cve_id, published DESC;
 
 ALTER TABLE clean.nvd_cve
@@ -38,6 +43,7 @@ SELECT DISTINCT ON (cve_id)
 FROM raw.kev
 WHERE cve_id ~ '^CVE-\d{4}-\d{4,}$'
   AND date_added ~ '^\d{4}-\d{2}-\d{2}$'
+  AND date_added::date <= (SELECT data_end_date FROM clean.run_config)
 ORDER BY cve_id, date_added;
 
 ALTER TABLE clean.kev
@@ -108,6 +114,8 @@ FROM raw.epss_scores e
 JOIN clean.nvd_cve c ON c.cve_id = e.cve
 WHERE e.epss       ~ '^(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$'
   AND e.percentile ~ '^(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$'
+  AND e.score_date::date BETWEEN (SELECT study_start_date FROM clean.run_config)
+                            AND (SELECT data_end_date FROM clean.run_config)
 ORDER BY e.cve, e.score_date, epss DESC;
 
 ALTER TABLE clean.epss_scores

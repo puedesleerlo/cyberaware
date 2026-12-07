@@ -1,26 +1,27 @@
 """Step 6: answer the questions from the serving tables.
 
 Run from the project root, after transform.py: uv run python pipeline/analyze.py
+(pipeline/manage.py sets CYBERAWARE_REPORT_DIR; by hand the output goes to report/).
 
 Reads only the serve schema. Writes every result table to report/results/ as CSV, so each number
 in the report can be traced to a table, and draws the charts of the report and the slides in report/figures/.
 """
-from pathlib import Path
-
 import matplotlib
 import pandas as pd
 import psycopg
 
+from config import report_dir
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-results = Path("report/results")
-figures = Path("report/figures")
+results = report_dir() / "results"
+figures = report_dir() / "figures"
 results.mkdir(parents=True, exist_ok=True)
 figures.mkdir(parents=True, exist_ok=True)
 
-tables = ["q1_capture", "q1_curve", "q1_high_critical", "q2_disagreement", "q2_median", "q3_accuracy",
-          "q4_top_vendors", "q4_unknown_vendor", "match_quality", "kev_vendor_match"]
+tables = ["q1_capture", "q1_curve", "q1_high_critical", "q2_disagreement", "q2_median", "q3_top_vendors",
+          "q3_unknown_vendor", "recovery_accuracy", "match_quality", "kev_vendor_match", "run_config"]
 with psycopg.connect() as connection:
     data = {table: pd.read_sql(f"SELECT * FROM serve.{table}", connection) for table in tables}
     data["flaw_summary"] = pd.read_sql(
@@ -39,6 +40,10 @@ for name, frame in data.items():
     # Sorted by every column, so two runs that give the same table give the same file.
     frame.sort_values(list(frame.columns)).to_csv(results / f"{name}.csv", index=False)
     print(f"\n{name}\n{frame.to_string(index=False)}")
+
+# Read the dates used to build the tables, even if the shell configuration has since changed.
+run_config = data["run_config"].iloc[0]
+study_period = f"{run_config.study_start_date} to {run_config.study_end_date}"
 
 # Chart style: one surface, neutral text, thin marks, recessive grid. Colors follow the entity:
 # early EPSS is blue, CVSS orange, the reporter's CVSS aqua, in every chart.
@@ -118,8 +123,8 @@ ax.grid(axis="y", visible=False)
 fig.savefig(figures / "q2_disagreement.png")
 plt.close(fig)
 
-# Figure 5. Q3: accuracy of the rules and the LLM on the 2,000 test flaws.
-accuracy = data["q3_accuracy"].copy()
+# Figure 5. The missing-product step before Q3: accuracy of the rules and the LLM on the 2,000 test flaws.
+accuracy = data["recovery_accuracy"].copy()
 accuracy["label"] = accuracy.method.str.replace("rules", "Rules") + "\n" + accuracy.input
 fig, ax = plt.subplots(figsize=(6.6, 2.8))
 positions = range(len(accuracy))
@@ -134,28 +139,28 @@ ax.set_xticks(list(positions), accuracy.label, fontsize=8)
 ax.set_ylim(0, 110)
 ax.set_yticks(range(0, 101, 20))
 ax.set_ylabel("Test flaws (%)")
-ax.set_title("Q3. Accuracy against NVD's own product lists, 2,000 test flaws")
+ax.set_title("Before Q3: filling missing products. Accuracy on 2,000 test flaws")
 ax.legend(loc="upper right", ncol=2)
 ax.grid(axis="x", visible=False)
-fig.savefig(figures / "q3_accuracy.png")
+fig.savefig(figures / "recovery_accuracy.png")
 plt.close(fig)
 
-# Figure 6. Q4: the ten vendors with the most later-exploited flaws.
-vendors = data["q4_top_vendors"].sort_values("rank", ascending=False)  # rank 1 at the top
+# Figure 6. Q3: the ten vendors with the most later-exploited flaws.
+vendors = data["q3_top_vendors"].sort_values("rank", ascending=False)  # rank 1 at the top
 fig, ax = plt.subplots(figsize=(6.6, 3.0))
 ax.barh(vendors.vendor, vendors.later_exploited, color=blue, height=0.6)
 for y, row in enumerate(vendors.itertuples()):
     ax.annotate(f"{row.later_exploited}  ({row.exploited_pct:.2f}% of its {row.all_flaws:,} flaws)",
                 (row.later_exploited, y), xytext=(4, 0), textcoords="offset points", va="center", fontsize=8, color=ink)
 ax.set_xlim(0, vendors.later_exploited.max() * 1.7)
-ax.set_xlabel("Later-exploited flaws published 2024 to October 2026")
-ax.set_title("Q4. Ten vendors with the most later-exploited flaws")
+ax.set_xlabel(f"Later-exploited flaws published {study_period}")
+ax.set_title("Q3. Ten vendors with the most later-exploited flaws")
 ax.grid(axis="y", visible=False)
-fig.savefig(figures / "q4_top_vendors.png")
+fig.savefig(figures / "q3_top_vendors.png")
 plt.close(fig)
 
-# Figure 7. Q4: flaws with no vendor, by year, before and after recovery.
-years = data["q4_unknown_vendor"]
+# Figure 7. Q3: flaws with no vendor, by year, before and after the missing products are filled in.
+years = data["q3_unknown_vendor"]
 fig, ax = plt.subplots(figsize=(6.6, 2.5))
 positions = range(len(years))
 ax.bar([p - 0.2 for p in positions], years.no_product_list_pct, width=0.38, color=orange, label="No NVD product list")
@@ -168,10 +173,10 @@ for p, row in years.iterrows():
 ax.set_xticks(list(positions), [f"{row.year}\n{row.flaws:,} flaws" for row in years.itertuples()], fontsize=8)
 ax.set_ylim(0, 100)
 ax.set_ylabel("Flaws published that year (%)")
-ax.set_title("Q4. Flaws with no identified vendor, before and after recovery")
+ax.set_title("Q3. Flaws with no identified vendor, before and after recovery")
 ax.legend(loc="upper left", ncol=2)
 ax.grid(axis="x", visible=False)
-fig.savefig(figures / "q4_unknown_vendor.png")
+fig.savefig(figures / "q3_unknown_vendor.png")
 plt.close(fig)
 
 # Slide 3. The problem: the share of compared flaws rated High or Critical, against the share later exploited.
