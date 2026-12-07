@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberAware Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600;700;800;900&display=swap">
+<style>
+/* VOICE work: a findings dashboard for small IT teams, the teaching team and the video walkthrough
+   IDEA the Design Thinking overview deck (P. Mendoza) reissued as a security briefing: yellow, deep purple, thin and heavy Montserrat
+   PICTURE a shield guarding a server rack while an alert and a bug close in; each question opens on a purple panel over a grey illustration
+   COLOUR white or night-purple ground; deep purple #4A1E73 leads, yellow #FFDD00 marks what matters, magenta for exploitation, grey for context
+   TYPE Montserrat 900 and 200 for display pairs, Montserrat 400 to 800 for text
+   LAYOUT purple hero (title, finding, scene, four figures), then one band per question: illustrated opener, chart with its control, source line */
+:root{color-scheme:light;
+--bg:light-dark(#ffffff,#140a22);--ink:light-dark(#2b1145,#f3edfb);--soft:light-dark(#5e4785,#c4b3de);
+--rule:light-dark(#e7e1ef,#2f2244);--panel:light-dark(#f6f2fb,#1d1130);
+--lead:light-dark(#4A1E73,#FFDD00);--quiet:light-dark(#a99fbb,#6c5c88);--hot:light-dark(#c8006a,#ff5ca8);
+--purple:#4A1E73;--yellow:#FFDD00;
+--g0:light-dark(#dcd7e2,#221a2e);--g1:light-dark(#c2bbcb,#342a42);--g2:light-dark(#a29aad,#463b55);--g3:light-dark(#7c7388,#5d5170);--g4:light-dark(#f4f1f7,#7a6d8e);
+--actbg:light-dark(#FFDD00,#2b1145);--actink:light-dark(#3a1660,#FFDD00);--acttext:light-dark(#3a1660,#efe6fa)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Montserrat,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+mark{background:var(--yellow);color:var(--purple);font-weight:800;padding:.05em .3em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+code{font-size:.92em;overflow-wrap:anywhere}
+.hero{background:var(--purple);color:#fff}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,48px);align-items:center}
+.hero h1{margin:0;font-size:clamp(56px,10vw,128px);line-height:.92;letter-spacing:-.02em;text-transform:uppercase}
+.hero h1 b{display:block;font-weight:900}
+.hero h1 span{display:block;font-weight:200}
+.hero .q{font-size:clamp(20px,2.2vw,26px);font-weight:300;margin:18px 0 14px;line-height:1.25}
+.hero .find{font-size:17px;max-width:36em;margin:0}
+.hero .find b{color:var(--yellow)}
+.scene{width:100%;height:auto;max-height:420px;display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:18px 28px;margin-top:clamp(20px,3vw,36px);padding-top:20px;border-top:3px solid var(--yellow)}
+.kpis b{display:block;color:var(--yellow);font-weight:800;font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-variant-numeric:tabular-nums}
+.kpis div>span{display:block;font-size:14px;color:#e6dcf5;line-height:1.35;margin-top:4px}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.75);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none;opacity:.5}}
+.nav{background:var(--bg);border-bottom:1px solid var(--rule);z-index:5}
+.nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;overflow-x:auto}
+.nav a{flex:none;display:flex;align-items:center;min-height:48px;padding:0 12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+.nav a:hover,.nav a:focus-visible{border-bottom-color:var(--yellow)}
+@media(min-width:900px){.nav{position:sticky;top:0}}
+#status{max-width:1240px;margin:0 auto;padding:12px max(5vw,16px) 0;color:var(--soft);font-size:14px}
+#status.err{color:var(--hot);font-weight:600}
+.open{position:relative;display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);min-height:260px;background:var(--g0);overflow:hidden}
+.open svg{position:absolute;inset:0;width:100%;height:100%}
+.open .panel{position:relative;background:color-mix(in srgb,var(--purple) 93%,transparent);color:#fff;padding:30px clamp(16px,3vw,40px) 26px max(5vw,16px)}
+.open h2{margin:0;font-weight:600;font-size:clamp(44px,6.2vw,80px);line-height:1;letter-spacing:-.02em;white-space:nowrap;text-shadow:0 3px 10px rgba(20,0,40,.35)}
+.open h2 small{display:block;color:var(--yellow);font-weight:800;font-size:clamp(22px,2.4vw,30px);letter-spacing:0;margin-bottom:2px}
+.open hr{border:0;height:3px;background:var(--yellow);margin:16px 0 14px calc(-1*max(5vw,16px));width:calc(70% + max(5vw,16px))}
+.open p{margin:0;max-width:30em;color:#e9e0f6;font-weight:300}
+.open p b{color:#fff;font-weight:700}
+.f1{fill:var(--g1)}.f2{fill:var(--g2)}.f3{fill:var(--g3)}.f4{fill:var(--g4)}
+.s1{stroke:var(--g1)}.s2{stroke:var(--g2)}.s3{stroke:var(--g3)}.s4{stroke:var(--g4)}
+@media(max-width:700px){.open{grid-template-columns:minmax(0,1fr)}.open svg{position:static;height:150px}.open h2{white-space:normal}}
+.block{margin-top:clamp(36px,5vw,64px)}
+h3{font-size:clamp(22px,2.4vw,28px);line-height:1.12;letter-spacing:-.01em;font-weight:800;margin:0 0 6px;text-wrap:balance;max-width:34em}
+.sub{color:var(--soft);margin:0 0 18px;max-width:60em}
+.src{color:var(--soft);font-size:13px;margin:12px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;font-weight:600;margin:0 0 12px}
+.sw{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:8px;border-radius:2px}
+.lead-b{background:var(--lead)}.quiet-b{background:var(--quiet)}.hot-b{background:var(--hot)}
+.sw.dash{background:repeating-linear-gradient(90deg,var(--lead) 0 6px,transparent 6px 10px)}
+.fig{position:relative;min-height:320px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;fill:var(--ink);font:500 14px Montserrat,Arial,sans-serif}
+svg .tick,svg .axis{fill:var(--soft);font-size:13px;font-weight:500}
+svg .strong{font-weight:800}
+svg text.lead-t{fill:var(--lead)}svg text.hot-t{fill:var(--hot)}
+.gridl{stroke:var(--rule);stroke-width:1}
+.ln{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.lead-s{stroke:var(--lead)}.quiet-s{stroke:var(--quiet)}.hot-s{stroke:var(--hot)}
+.lead-f{fill:var(--lead)}.quiet-f{fill:var(--quiet)}.hot-f{fill:var(--hot)}
+.dotb{stroke:var(--bg);stroke-width:2}
+.bmark{stroke:var(--ink);stroke-opacity:.45;stroke-dasharray:4 4;stroke-width:1.5}
+.q1grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px}
+#q1curve{min-height:400px}
+.readout{background:var(--panel);padding:20px;display:flex;flex-direction:column;gap:10px}
+.readout label{font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.readout label b{font-size:30px;font-weight:800;color:var(--lead);font-variant-numeric:tabular-nums}
+.readout p{margin:0;font-size:14px;color:var(--soft)}
+.readout p b{color:var(--ink)}
+input[type=range]{width:100%;height:44px;accent-color:var(--lead);margin:0;cursor:pointer}
+.rd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:baseline;margin:6px 0 0}
+.rd dt{font-weight:600;font-size:15px}
+.rd dd{margin:0;text-align:right;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.rd small{grid-column:1/-1;color:var(--soft);font-size:13px;margin-bottom:8px}
+.gap{font-weight:700;color:var(--ink)!important;border-top:1px solid var(--rule);padding-top:10px}
+@media(max-width:899px){.q1grid{grid-template-columns:minmax(0,1fr)}#q1curve{min-height:330px}}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.seg button{min-height:44px;padding:8px 16px;border:2px solid var(--lead);background:transparent;color:var(--ink);font:600 15px Montserrat,Arial,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--lead);color:var(--bg)}
+.seg button:focus-visible,.nav a:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.mx{display:grid;grid-template-columns:minmax(8em,.55fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.mx .colh{font-weight:700;font-size:14px;color:var(--soft);align-self:end;padding:0 4px 2px}
+.mx .rowh{font-weight:800;align-self:center;line-height:1.2}
+.mx .rowh small{display:block;font-weight:500;color:var(--soft);font-size:13px;margin-top:2px}
+.cell{background:var(--panel);padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.cell .rate{align-self:flex-start;font-size:clamp(26px,3vw,36px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums;padding:2px 0}
+.cell.dis{box-shadow:inset 0 0 0 2px var(--lead)}
+.cell.dis .rate{background:var(--yellow);color:var(--purple);padding:2px 8px}
+.cell p{margin:0;font-size:14px;color:var(--soft)}
+.cell em{font-style:normal;font-weight:700;font-size:13px}
+.track{position:relative;height:12px;background:var(--rule)}
+.track i{position:absolute;left:0;top:0;bottom:0;background:var(--quiet)}
+.cell.dis .track i{background:var(--hot)}
+.track u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
+.call{font-size:18px;margin:18px 0 0;max-width:52em}
+@media(max-width:600px){.mx{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mx .corner{display:none}.mx .rowh{grid-column:1/-1;margin-top:8px}}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,4vw,56px)}
+@media(max-width:899px){.two{grid-template-columns:minmax(0,1fr)}}
+#q3s,#q3f{min-height:330px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--soft);font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sev{font-weight:700}.sev.critical{color:var(--hot)}
+.vhead,.vrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em minmax(0,1fr) 9em;gap:12px;align-items:center}
+.vhead{font-size:13px;font-weight:700;color:var(--soft);padding-bottom:6px;border-bottom:1px solid var(--rule);align-items:end}
+.vrow{min-height:42px;border-bottom:1px solid var(--rule)}
+.vname{font-weight:700}
+.vrow.hot .vname span{background:var(--yellow);color:var(--purple);padding:1px 6px}
+.vbar{height:16px;position:relative}
+.vbar i{position:absolute;left:0;top:0;bottom:0;background:var(--quiet)}
+.vrow.hot .vbar i{background:var(--lead)}
+.vnum{font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+.vrate{position:relative;height:24px}
+.vrate::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--rule)}
+.vrate u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);opacity:.6}
+.vrate i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--quiet)}
+.vrow.hot .vrate i{background:var(--hot)}
+.vx{font-size:14px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
+.vx small{font-weight:500;color:var(--soft);margin-left:6px;font-size:13px}
+@media(max-width:600px){.vhead{display:none}.vrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name num" "bar bar" "rate x";padding:8px 0;gap:4px 10px}.vname{grid-area:name}.vnum{grid-area:num}.vbar{grid-area:bar}.vrate{grid-area:rate}.vx{grid-area:x}}
+.urow{display:grid;grid-template-columns:7em minmax(0,1fr) 14em;gap:14px;align-items:center;min-height:64px;border-bottom:1px solid var(--rule)}
+.urow>b small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
+.utrack{position:relative;height:28px}
+.utrack::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--rule)}
+.ubar{position:absolute;top:50%;height:6px;margin-top:-3px;background:var(--quiet)}
+.udot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%}
+.udot.b,.kd.b{background:var(--bg);border:3px solid var(--hot)}
+.udot.a,.kd.a{background:var(--lead)}
+.kd{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:8px}
+.uval{font-size:15px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.uval small{display:block;font-size:13px;color:var(--soft)}
+.ut{min-height:28px;border:0}
+.ut em{position:absolute;top:2px;transform:translateX(-50%);font-style:normal;font-size:13px;color:var(--soft)}
+.ut .utrack::before{display:none}
+@media(max-width:600px){.urow{grid-template-columns:4.5em minmax(0,1fr)}.uval{grid-column:1/-1;text-align:left;padding-bottom:8px}.ut>span:last-child{display:none}}
+.act{background:var(--actbg);color:var(--acttext)}
+.act h2{font-size:clamp(44px,6vw,76px);line-height:1;letter-spacing:-.02em;margin:0 0 30px;color:var(--actink)}
+.act h2 b{font-weight:900}.act h2 span{font-weight:200}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:24px}
+.steps li{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr);gap:22px;align-items:start}
+.steps .w{font-size:clamp(28px,3.2vw,42px);font-weight:300;line-height:1;text-align:right;color:var(--actink)}
+.steps li>div{border-left:3px solid var(--actink);padding-left:18px;max-width:62em}
+.steps li>div b{display:block;font-weight:800;font-size:18px}
+@media(max-width:600px){.steps li{grid-template-columns:minmax(0,1fr);gap:6px}.steps .w{text-align:left}}
+.pipe h2{font-size:clamp(32px,4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+.hexes{display:flex;flex-wrap:wrap;padding:12px 0 72px}
+.hex{width:150px;height:130px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 28px;color:#fff;margin-right:-30px;line-height:1.2}
+.hex:nth-child(even){transform:translateY(66px)}
+.hex b{font-size:15px}
+.hex small{font-size:13px;margin-top:4px}
+.hex.c1{background:#4A1E73}.hex.c2{background:#FFDD00;color:#3a1660}.hex.c3{background:#6E4F9A}.hex.c4{background:#c8006a}
+@media(max-width:760px){.hexes{gap:8px;padding-bottom:4px}.hex{margin-right:0;width:132px;height:114px;padding:0 22px}.hex:nth-child(even){transform:none}}
+footer{background:var(--purple);color:#e6dcf5;font-size:14px}
+footer p{margin:0 0 8px;max-width:70em}
+footer a{color:var(--yellow)}
+@media(max-width:899px){.hgrid{grid-template-columns:minmax(0,1fr)}.scene{max-height:280px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);text-align:left;color:var(--soft);font-weight:600}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero band">
+  <div class="wrap">
+    <div class="hgrid">
+      <div>
+        <h1><b>Cyber</b><span>Aware</span></h1>
+        <p class="q">Which software flaws should small IT teams fix first?</p>
+        <p class="find"><mark>Fix the most severe flaws first.</mark> Suppose a team can fix only one in twenty of each quarter's new flaws. Choosing the ones rated most severe would have covered <b data-k="cv5">…</b> of the flaws attackers later used. Choosing the ones an early estimate rated most likely to be attacked would have covered <b data-k="ep5">…</b>. That estimate learns from signs of attack, and the day after a flaw is published there are few signs yet. The severity rating describes the flaw itself, so it already applies on the first day.</p>
+      </div>
+      <svg class="scene" viewBox="0 0 560 420" role="img" aria-label="Illustration: a yellow shield guards a server rack while an alert and a software bug close in">
+        <g stroke="#9b7fd0" stroke-width="1.5" opacity=".5" fill="none"><path d="M30 60 L140 30 L250 70 L380 24 L520 58 M140 30 L120 120 M250 70 L300 96 M380 24 L430 104 L520 58 M30 60 L52 160"/></g>
+        <g fill="#9b7fd0" opacity=".8"><circle cx="30" cy="60" r="5"/><circle cx="140" cy="30" r="7"/><circle cx="250" cy="70" r="4"/><circle cx="380" cy="24" r="6"/><circle cx="520" cy="58" r="5"/><circle cx="120" cy="120" r="4"/><circle cx="430" cy="104" r="5"/><circle cx="52" cy="160" r="4"/><circle cx="300" cy="96" r="3"/></g>
+        <ellipse cx="290" cy="398" rx="250" ry="16" fill="#2a0c47" opacity=".6"/>
+        <g transform="translate(64 128)">
+          <rect width="160" height="266" rx="10" fill="#6a43a3"/>
+          <path d="M118 0h32a10 10 0 0 1 10 10v246a10 10 0 0 1-10 10h-32z" fill="#55348a"/>
+          <rect x="8" y="3" width="108" height="4" rx="2" fill="#a68bd6"/>
+          <g id="unit"><rect x="14" y="20" width="132" height="40" rx="5" fill="#341258"/><circle cx="32" cy="40" r="5" fill="#FFDD00"/><circle cx="48" cy="40" r="5" fill="#9b7fd0"/><path d="M66 33h64M66 40h64M66 47h64" stroke="#5c3a8f" stroke-width="3"/></g>
+          <use href="#unit" y="52"/><use href="#unit" y="104"/><use href="#unit" y="156"/>
+          <rect x="14" y="228" width="132" height="24" rx="5" fill="#341258"/><circle cx="32" cy="240" r="5" fill="#ff4fa3"/>
+        </g>
+        <g transform="translate(246 92)">
+          <path d="M90 0 L180 34 V128 C180 206 140 250 90 276 C40 250 0 206 0 128 V34 Z" fill="#FFDD00"/>
+          <path d="M90 0 L180 34 V128 C180 206 140 250 90 276 Z" fill="#e9c400"/>
+          <path d="M84 12 L12 40 V128" stroke="#fff3a6" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <circle cx="90" cy="118" r="24" fill="#4A1E73"/>
+          <path d="M78 132 h24 l8 60 h-40z" fill="#4A1E73"/>
+        </g>
+        <g transform="translate(470 150)">
+          <circle class="pulse" cy="10" r="46" fill="none" stroke="#ff4fa3" stroke-width="3"/>
+          <path d="M0 -40 L44 36 H-44 Z" fill="#d1006b" stroke="#d1006b" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M0 -40 L44 36 H0 Z" fill="#a80057"/>
+          <rect x="-4" y="-16" width="8" height="30" rx="4" fill="#fff"/><circle cy="24" r="5" fill="#fff"/>
+        </g>
+        <g transform="translate(476 326) rotate(-18)">
+          <path d="M-26 -6 L-44 -20 M-28 10 L-48 10 M-24 26 L-40 40 M26 -6 L44 -20 M28 10 L48 10 M24 26 L40 40 M-8 -42 L-16 -56 M8 -42 L16 -56" stroke="#c9b6ea" stroke-width="5" stroke-linecap="round"/>
+          <ellipse cy="8" rx="28" ry="36" fill="#d1006b"/>
+          <path d="M0 -28 A28 36 0 0 1 0 44 Z" fill="#a80057"/>
+          <path d="M0 -26 V42" stroke="#7a0040" stroke-width="3"/>
+          <circle cy="-32" r="14" fill="#7a0040"/>
+        </g>
+      </svg>
+    </div>
+    <div class="kpis">
+      <div><b data-k="pop">…</b><span>flaws published by NVD, January 2024 to October 2026</span></div>
+      <div><b data-k="exp">…</b><span>later exploited: listed in KEV after their first score (<span data-k="expRate"></span> of all)</span></div>
+      <div><b data-k="noListPct">…</b><span>have no NVD product list (<span data-k="noList"></span> flaws)</span></div>
+      <div><b data-k="inKev">…</b><span>in CISA's KEV catalog; <span data-k="kevEarly"></span> were there the day after publication</span></div>
+    </div>
+  </div>
+</header>
+
+<nav class="nav band" style="padding-block:0"><div class="scroll"><a href="#q1">Q1 Which score</a><a href="#q2">Q2 Disagreement</a><a href="#q3">Q3 Missing products</a><a href="#q4">Q4 Vendors</a><a href="#act">What to do</a><a href="#pipe">Pipeline</a></div></nav>
+<p id="status">Reading the result tables from <code>report/results/</code>…</p>
+
+<section id="q1">
+  <div class="open">
+    <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+      <rect y="226" width="640" height="34" class="f1"/>
+      <g transform="translate(210 64)">
+        <rect width="120" height="150" rx="8" class="f2" transform="rotate(-10)"/>
+        <rect width="120" height="150" rx="8" class="f1" transform="translate(16 4) rotate(-3)"/>
+        <g transform="translate(34 8) rotate(5)"><rect width="120" height="150" rx="8" class="f4"/><rect x="14" y="16" width="56" height="12" rx="6" class="f3"/><path d="M14 48h90M14 66h90M14 84h70M14 102h80M14 120h56" class="s1" stroke-width="7" stroke-linecap="round"/></g>
+      </g>
+      <g transform="translate(396 52)">
+        <rect width="210" height="140" rx="10" class="f3"/>
+        <rect x="12" y="12" width="186" height="116" rx="4" class="f1"/>
+        <g class="f4"><rect x="30" y="84" width="22" height="34"/><rect x="62" y="64" width="22" height="54"/><rect x="94" y="44" width="22" height="74"/><rect x="126" y="74" width="22" height="44"/><rect x="158" y="56" width="22" height="62"/></g>
+        <path d="M-14 146 H224 L238 170 H-28 Z" class="f2"/>
+        <g transform="translate(118 40) rotate(-28)"><rect x="-60" y="-17" width="120" height="34" rx="17" class="f4 s3" stroke-width="2"/><rect x="-18" y="-17" width="36" height="34" class="f2"/><g class="f3"><circle cx="-40" cy="-6" r="2.5"/><circle cx="-32" cy="6" r="2.5"/><circle cx="32" cy="-6" r="2.5"/><circle cx="40" cy="6" r="2.5"/></g></g>
+      </g>
+    </svg>
+    <div class="panel">
+      <h2><small>Rank by</small>Severity</h2>
+      <hr>
+      <p><b>Which score works better?</b> If a small IT team can patch only the top 5% of each quarter's new flaws, which ranking catches more of the flaws attackers later use: CVSS or early EPSS?</p>
+    </div>
+  </div>
+  <div class="band"><div class="wrap">
+    <h3>CVSS outpaces early EPSS at almost every patching budget</h3>
+    <p class="sub" id="q1sub"></p>
+    <div class="q1grid">
+      <div class="fig" id="q1curve"><svg role="img" aria-label="Line chart: share of later-exploited flaws caught at each patching budget, by CVSS, the reporter's CVSS and early EPSS"></svg></div>
+      <aside class="readout">
+        <label for="budget">Patching budget <b id="bval">5%</b></label>
+        <input type="range" id="budget" min="1" max="60" step="1" value="5">
+        <p>The top <b id="bval2">5%</b> of each quarter's new flaws: about <b id="bflaws">…</b> flaws to patch.</p>
+        <dl class="rd" id="rd"></dl>
+        <p class="gap" id="rgap"></p>
+      </aside>
+    </div>
+    <p class="src">The diamond is the common rule "patch every flaw with CVSS 7.0 or more". From <code>serve.q1_curve</code> and <code>serve.q1_high_critical</code> (<code>report/results/q1_curve.csv</code>, <code>q1_high_critical.csv</code>).</p>
+
+    <div class="block">
+      <h3 id="q1qt">Quarter by quarter the lead swings</h3>
+      <p class="sub">Later-exploited flaws caught at a 5% budget, by quarter of publication. n is the quarter's later-exploited flaws; with 13 to 45 a quarter, single quarters are noisy. 2026-Q4 is October only.</p>
+      <p class="key"><span><i class="sw lead-b"></i>CVSS</span><span><i class="sw quiet-b"></i>Early EPSS</span></p>
+      <div class="fig" id="q1q"><svg role="img" aria-label="Dumbbell chart: CVSS and early EPSS capture at a 5% budget for each of 12 quarters"></svg></div>
+      <p class="src">From <code>serve.q1_capture</code> (<code>report/results/q1_capture.csv</code>). Fractions come from ties at the budget line, counted as the share of the tied group that fits.</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="q2">
+  <div class="open">
+    <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+      <rect y="226" width="640" height="34" class="f1"/>
+      <g transform="translate(290 176)">
+        <rect x="-104" y="0" width="208" height="50" rx="6" class="f2"/>
+        <path d="M-84 0 A84 84 0 0 1 84 0" fill="none" class="s1" stroke-width="26"/>
+        <path d="M42 -72.7 A84 84 0 0 1 84 0" fill="none" class="s3" stroke-width="26"/>
+        <path d="M0 0 L66 -24" class="s3" stroke-width="8" stroke-linecap="round"/><circle r="12" class="f3"/>
+      </g>
+      <g transform="translate(520 176)">
+        <rect x="-104" y="0" width="208" height="50" rx="6" class="f2"/>
+        <path d="M-84 0 A84 84 0 0 1 84 0" fill="none" class="s1" stroke-width="26"/>
+        <path d="M-84 0 A84 84 0 0 1 -42 -72.7" fill="none" class="s4" stroke-width="26"/>
+        <path d="M0 0 L-66 -24" class="s3" stroke-width="8" stroke-linecap="round"/><circle r="12" class="f3"/>
+      </g>
+      <g transform="translate(405 70)" class="s3" stroke-width="9" stroke-linecap="round"><path d="M-22 -8 H22 M-22 12 H22 M12 -26 L-12 30"/></g>
+    </svg>
+    <div class="panel">
+      <h2><small>Settle the</small>Disagreement</h2>
+      <hr>
+      <p><b>Which score to trust?</b> Among flaws with both scores, how many does CVSS call severe while early EPSS calls unlikely, how many the reverse, and which group was exploited more?</p>
+    </div>
+  </div>
+  <div class="band"><div class="wrap">
+    <h3>When the two scores disagree, CVSS is right more often</h3>
+    <p class="sub" id="q2sub"></p>
+    <div class="seg" id="q2seg" role="group" aria-label="How to split early EPSS into halves">
+      <button type="button" data-v="median" aria-pressed="true">Split at the median early EPSS</button>
+      <button type="button" data-v="pct" aria-pressed="false">Split at EPSS's own 50th percentile</button>
+    </div>
+    <div class="mx" id="q2grid"></div>
+    <p class="call" id="q2call"></p>
+    <p class="src">Bars show the share later exploited; the black tick is the average for all compared flaws (<span data-k="avgC"></span>). Outlined cells are where the scores disagree. From <code>serve.q2_disagreement</code> and <code>serve.q2_median</code>.</p>
+  </div></div>
+</section>
+
+<section id="q3">
+  <div class="open">
+    <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+      <rect y="226" width="640" height="34" class="f1"/>
+      <g transform="translate(300 22)">
+        <path d="M0 0 H130 L170 40 V204 H0 Z" class="f4"/>
+        <path d="M130 0 V40 H170 Z" class="f2"/>
+        <path d="M22 62 H148 M22 86 H148 M22 110 H118 M22 168 H148 M22 186 H100" class="s1" stroke-width="9" stroke-linecap="round"/>
+        <rect x="22" y="126" width="104" height="26" rx="4" fill="none" class="s3" stroke-width="3" stroke-dasharray="7 5"/>
+      </g>
+      <g transform="translate(486 120) rotate(38)"><rect x="56" y="-13" width="96" height="26" rx="13" class="f3"/><circle r="60" class="f1 s3" fill-opacity=".55" stroke-width="14"/></g>
+      <text x="580" y="70" class="f3" style="font:800 64px Montserrat,Arial,sans-serif;stroke:none">?</text>
+    </svg>
+    <div class="panel">
+      <h2><small>Recover</small>Products</h2>
+      <hr>
+      <p><b>Filling the missing product lists.</b> <span data-k="noListPct"></span> of recent records (<span data-k="noList"></span>) have no NVD product list. Can the names reporters write, or the description alone, be mapped to NVD's identifiers?</p>
+    </div>
+  </div>
+  <div class="band"><div class="wrap">
+    <div class="two">
+      <div>
+        <h3>Rules win with reporters' names; the LLM wins from descriptions</h3>
+        <p class="sub" id="q3sub"></p>
+        <div class="seg" id="q3seg" role="group" aria-label="Which answer counts as right">
+          <button type="button" data-v="vendor" aria-pressed="true">Right vendor</button>
+          <button type="button" data-v="product" aria-pressed="false">Right vendor and product</button>
+        </div>
+        <p class="key"><span><i class="sw lead-b"></i>Rules learned from NVD</span><span><i class="sw hot-b"></i>LLM (Claude Haiku)</span></p>
+        <div class="fig" id="q3s"><svg role="img" aria-label="Slope chart: accuracy of rules and the LLM with reporter names and with the description only"></svg></div>
+      </div>
+      <div>
+        <h3 id="q3ft">Recovery gives a vendor to most flaws with no product list</h3>
+        <p class="sub">Where the flaws with no NVD product list went: each input gets its better method, the rules for reporters' names and the LLM for descriptions.</p>
+        <div class="fig" id="q3f"><svg role="img" aria-label="Flow diagram: flaws with no product list, by input, to recovered by rules, recovered by the LLM, or still no vendor"></svg></div>
+      </div>
+    </div>
+    <div class="block scroll">
+      <table class="stack">
+        <thead><tr><th>Input</th><th>Method</th><th class="n">Answered</th><th class="n">Vendor right</th><th class="n">Vendor and product right</th></tr></thead>
+        <tbody id="q3tb"></tbody>
+      </table>
+    </div>
+    <p class="src">Accuracy on 2,000 test flaws that do have an NVD product list, scored against that list. From <code>serve.q3_accuracy</code> and the recovery counts in <code>match_quality.csv</code>.</p>
+  </div></div>
+</section>
+
+<section id="q4">
+  <div class="open">
+    <svg viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+      <rect y="226" width="640" height="34" class="f1"/>
+      <path d="M262 92 L332 50 L402 120 L472 70 L542 106 L612 86" fill="none" class="s2" stroke-width="3"/>
+      <g id="rk"><rect width="56" height="130" rx="5" class="f3"/><path d="M10 16 H46 M10 34 H46 M10 52 H46 M10 70 H46 M10 88 H46 M10 106 H46" class="s1" stroke-width="5" stroke-linecap="round"/></g>
+      <use href="#rk" x="234" y="96"/><use href="#rk" x="304" y="66"/><use href="#rk" x="374" y="136"/><use href="#rk" x="444" y="86"/><use href="#rk" x="514" y="116"/><use href="#rk" x="584" y="100"/>
+      <g class="f4 s3" stroke-width="3" stroke-linejoin="round"><path d="M332 14 L352 48 H312 Z"/><path d="M472 34 L492 68 H452 Z"/><path d="M612 50 L632 84 H592 Z"/></g>
+    </svg>
+    <div class="panel">
+      <h2><small>Watch the</small>Vendors</h2>
+      <hr>
+      <p><b>Where exploitation concentrates.</b> Which ten vendors hold the most later-exploited flaws, and for what share of each year's flaws can no vendor be found, before and after recovery?</p>
+    </div>
+  </div>
+  <div class="band"><div class="wrap">
+    <h3>Infrastructure vendors are exploited at <span data-k="hotLo"></span> to <span data-k="hotHi"></span> times the average</h3>
+    <p class="sub" id="q4sub"></p>
+    <div class="seg" id="q4seg" role="group" aria-label="Sort the vendors">
+      <button type="button" data-v="count" aria-pressed="true">Most exploited flaws</button>
+      <button type="button" data-v="rate" aria-pressed="false">Highest rate</button>
+    </div>
+    <div class="vhead"><span>Vendor</span><span>Later-exploited flaws</span><span></span><span>Share of the vendor's flaws later exploited; line is the average, <span data-k="expRate"></span></span><span></span></div>
+    <div id="q4rows"></div>
+    <p class="src">Highlighted: vendors at five times the average or more. "All flaws" counts every population flaw that names the vendor, on its NVD list or recovered. From <code>serve.q4_top_vendors</code>.</p>
+
+    <div class="block">
+      <h3 id="q4ut">Recovery narrows the share of flaws with no vendor</h3>
+      <p class="sub">Share of each year's flaws with no NVD product list, and with no vendor after recovery (Q3). The gap grew as NIST's backlog grew.</p>
+      <p class="key"><span><i class="kd b"></i>No NVD product list</span><span><i class="kd a"></i>No vendor after recovery</span></p>
+      <div id="q4u"></div>
+      <p class="src">From <code>serve.q4_unknown_vendor</code> (<code>report/results/q4_unknown_vendor.csv</code>).</p>
+    </div>
+  </div></div>
+</section>
+
+<section id="act" class="act band"><div class="wrap">
+  <h2><b>What to do</b> <span>on Monday</span></h2>
+  <ol class="steps">
+    <li><span class="w">Watch</span><div><b>Check KEV every day.</b> <span data-k="kevEarly"></span> of the <span data-k="inKev"></span> exploited flaws in the population (<span data-k="kevEarlyPct"></span>) were in CISA's catalog by the day after publication, before any score could matter.</div></li>
+    <li><span class="w">Rank</span><div><b>Rank everything else by CVSS.</b> Use the reporter's score when NIST has not scored the flaw yet. Patching the top 5% catches <span data-k="cv5"></span> of later-exploited flaws by CVSS and <span data-k="rep5"></span> by the reporter's score, against <span data-k="ep5"></span> by early EPSS.</div></li>
+    <li><span class="w">Break ties</span><div><b>Use early EPSS only to break ties.</b> High and Critical flaws that EPSS already puts in its own top half on day one were exploited at <span data-k="hcUpRate"></span>, against <span data-k="hcLoRate"></span> for the rest: patch those first.</div></li>
+    <li><span class="w">Patch fast</span><div><b>Patch management and network infrastructure within days, whatever the score.</b> <span data-k="hotNames"></span> had <span data-k="hotRates"></span> of their flaws later exploited, against <span data-k="expRate"></span> overall. Their exploited products manage or protect everything else.</div></li>
+    <li><span class="w">Audit</span><div><b>Auditors and insurers: replace "patch every High and Critical flaw" with a budget rule.</b> That rule asks for <span data-k="hcPct"></span> of all new flaws. The top 5% or 10% by CVSS is within reach and catches <span data-k="cv5"></span> or <span data-k="cv10"></span> of later-exploited flaws.</div></li>
+    <li><span class="w">Fill</span><div><b>NIST and CISA: pre-fill product lists from what reporters write.</b> Rules learned from NVD's own past decisions named the right vendor for <span data-k="rulesV"></span> of test flaws and gave a vendor to <span data-k="recNames"></span> of the <span data-k="names"></span> unlisted flaws that carry reporters' names.</div></li>
+  </ol>
+</div></section>
+
+<section id="pipe" class="pipe band"><div class="wrap">
+  <h2>Every number on this page comes from the serving tables</h2>
+  <p class="sub">The pipeline reads three public sources, keeps the raw files in S3, and builds each layer in PostgreSQL from the one before. This page reads the CSV files that <code>analyze.py</code> and <code>load.py</code> export.</p>
+  <div class="hexes">
+    <div class="hex c1"><b>Download</b><small>download.py</small></div>
+    <div class="hex c2"><b>Store raw in S3</b><small>upload.py</small></div>
+    <div class="hex c3"><b>Prepare and load</b><small>prepare.py load.py</small></div>
+    <div class="hex c4"><b>Clean and check</b><small>3_clean 5_checks</small></div>
+    <div class="hex c1"><b>Integrate</b><small>6_integrate.sql</small></div>
+    <div class="hex c2"><b>Serve</b><small>7_serve.sql</small></div>
+    <div class="hex c3"><b>Analyze</b><small>analyze.py</small></div>
+  </div>
+  <div class="block">
+    <h3 id="dqt">Quality checks</h3>
+    <p class="sub">Every check the load runs, on the raw and clean tables. A failed critical check stops the load and leaves the database as it was.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Table</th><th>Check</th><th>Severity</th><th class="n">Rows checked</th><th class="n">Rows failed</th><th>Action</th></tr></thead>
+        <tbody id="dqb"></tbody>
+      </table>
+    </div>
+    <p class="src">From <code>dq.quality_log</code> (<code>report/results/dq_quality_log.csv</code>).</p>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p><b>Sources.</b> <a href="https://nvd.nist.gov/vuln/data-feeds">NVD</a> yearly files (NIST), <a href="https://www.first.org/epss/">EPSS</a> daily files (FIRST) and the <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">KEV catalog</a> (CISA), downloaded on 19 November 2026. Population: every non-rejected CVE that NVD published from 1 January 2024 to 31 October 2026. Early EPSS is the score the day after publication; later exploited means listed in KEV after that date.</p>
+  <p>CyberAware, Team 8, 95-815 Data Engineering, Fall 2026 Mini 2.</p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const DATA = "../report/results/";
+const FILES = ["flaw_summary", "q1_curve", "q1_capture", "q1_high_critical", "q2_disagreement", "q2_median", "q3_accuracy", "match_quality", "q4_top_vendors", "q4_unknown_vendor", "dq_quality_log"];
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+const n0 = d3.format(","), n1 = d3.format(",.1f"), f0 = d3.format(".0f"), f1 = d3.format(".1f"), f2 = d3.format(".2f");
+const p0 = v => f0(v) + "%", p1 = v => f1(v) + "%", p2 = v => f2(v) + "%";
+const status = $("status");
+
+function watch(fig, draw) {
+  const redraw = () => draw(fig.clientWidth, fig.clientHeight);
+  const observer = new ResizeObserver(redraw);
+  observer.observe(fig);
+  return redraw;
+}
+function canvas(fig, W, H) {
+  const s = d3.select(fig).select("svg").attr("viewBox", `0 0 ${W} ${H}`);
+  s.selectAll("*").remove();
+  return s;
+}
+function spread(items, gap, lo, hi) {
+  items.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + gap);
+  const over = items.length ? items[items.length - 1].y - hi : 0;
+  if (over > 0) items.forEach(d => { d.y -= over; });
+  const under = items.length ? lo - items[0].y : 0;
+  if (under > 0) items.forEach(d => { d.y += under; });
+  return items;
+}
+function toggle(id, onPick) {
+  const buttons = document.querySelectorAll(`#${id} button`);
+  buttons.forEach(btn => btn.addEventListener("click", () => {
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+    onPick(btn.dataset.v);
+  }));
+}
+
+function build(D) {
+  const fs = D.flaw_summary[0];
+  const compared = fs.compared, expC = fs.later_exploited_compared, pop = fs.population;
+  const avgPop = fs.later_exploited / pop * 100, avgC = expC / compared * 100;
+  const curve = d3.group(D.q1_curve, d => d.score_name);
+  const at = (k, b) => curve.get(k).find(d => d.budget_pct === b);
+  const hc = D.q1_high_critical[0];
+  const noList = D.dq_quality_log.find(d => d.check_name === "population record with no NVD product list");
+  const mq = k => D.match_quality.find(d => d.measure.includes(k));
+  const rec = mq("given a recovered product"), recN = mq("reporter names"), recD = mq("description only");
+  const acc = (i, m) => D.q3_accuracy.find(d => d.input === i && d.method === m);
+  const q2get = (sp, c, e) => D.q2_disagreement.find(d => d.split === sp && d.cvss_group === c && d.early_epss_group === e);
+  const hcUp = q2get("EPSS percentile", "High or Critical", "upper half"), hcLo = q2get("EPSS percentile", "High or Critical", "lower half");
+  const vend = D.q4_top_vendors.map(d => ({...d, rate: d.later_exploited / d.all_flaws * 100}));
+  vend.forEach(d => { d.x = d.rate / avgPop; });
+  const hot = vend.filter(d => d.x >= 5).sort((a, b) => b.x - a.x);
+  const nice = v => ({vmware: "VMware"})[v] || v.charAt(0).toUpperCase() + v.slice(1);
+  const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+
+  const K = {
+    pop: n0(pop), exp: n0(fs.later_exploited), expRate: p2(avgPop), avgC: p2(avgC),
+    noList: n0(noList.rows_failed), noListPct: p0(noList.rows_failed / noList.rows_checked * 100),
+    inKev: n0(fs.in_kev), kevEarly: n0(fs.in_kev - fs.later_exploited), kevEarlyPct: p0((fs.in_kev - fs.later_exploited) / fs.in_kev * 100),
+    cv5: p1(at("CVSS", 5).caught_pct), ep5: p1(at("early EPSS", 5).caught_pct), rep5: p1(at("CVSS, reporter's score first", 5).caught_pct), cv10: p1(at("CVSS", 10).caught_pct),
+    hcPct: p1(hc.high_critical_pct), hcUpRate: p2(hcUp.later_exploited / hcUp.flaws * 100), hcLoRate: p2(hcLo.later_exploited / hcLo.flaws * 100),
+    rulesV: p1(acc("reporter names", "rules").vendor_accuracy_pct), recNames: n0(recN.matched), names: n0(recN.total),
+    hotNames: list(hot.map(d => nice(d.vendor))), hotLo: f0(d3.min(hot, d => d.x)), hotHi: f0(d3.max(hot, d => d.x)),
+    hotRates: p1(d3.min(hot, d => d.rate)) + " to " + p1(d3.max(hot, d => d.rate))
+  };
+  document.querySelectorAll("[data-k]").forEach(el => { if (el.dataset.k in K) el.textContent = K[el.dataset.k]; });
+
+  // Q1: capture curve with a budget slider
+  const SER = [
+    {k: "CVSS", label: "CVSS", c: "lead", w: 3.5},
+    {k: "CVSS, reporter's score first", label: "Reporter's CVSS", c: "lead", w: 2, dash: "7 6"},
+    {k: "early EPSS", label: "Early EPSS", c: "quiet", w: 3.5}
+  ];
+  const lose = curve.get("CVSS").filter(d => d.budget_pct < 100 && at("early EPSS", d.budget_pct).caught_pct > d.caught_pct);
+  $("q1sub").textContent = `${n0(compared)} flaws with both scores, published from January 2024 to October 2026; ${n0(expC)} were later exploited. Early EPSS leads at ${lose.length ? lose.length + " of 99 budgets (" + lose.map(d => d.budget_pct + "%").join(", ") + ")" : "no budget"}. Drag the budget to compare.`;
+  $("rd").innerHTML = SER.map((s, i) => `<dt><i class="sw ${s.c}-b${s.dash ? " dash" : ""}"></i>${s.label}</dt><dd id="rv${i}"></dd><small id="rn${i}"></small>`).join("");
+  let budget = 5;
+  const q1fig = $("q1curve");
+  const drawQ1 = watch(q1fig, (W, H) => {
+    const s = canvas(q1fig, W, H), narrow = W < 520;
+    const m = {t: 40, r: narrow ? 14 : 150, b: 44, l: 46};
+    const x = d3.scaleLinear([0, 60], [m.l, W - m.r]), y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
+    const yt = [0, 25, 50, 75, 100], xt = narrow ? [0, 20, 40, 60] : [0, 10, 20, 30, 40, 50, 60];
+    s.append("g").selectAll("line").data(yt).join("line").attr("class", "gridl").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y).attr("y2", y);
+    s.append("g").selectAll("text").data(yt).join("text").attr("class", "tick").attr("x", m.l - 8).attr("y", d => y(d) + 4).attr("text-anchor", "end").text(d => d + "%");
+    s.append("g").selectAll("text").data(xt).join("text").attr("class", "tick").attr("x", x).attr("y", H - m.b + 20).attr("text-anchor", "middle").text(d => d + "%");
+    s.append("text").attr("class", "axis").attr("x", W - m.r).attr("y", H - 4).attr("text-anchor", "end").text(narrow ? "Share patched" : "Share of each quarter's new flaws patched");
+    s.append("text").attr("class", "axis").attr("x", 4).attr("y", 14).text("Later-exploited flaws caught");
+    const line = d3.line().x(d => x(d.budget_pct)).y(d => y(d.caught_pct));
+    SER.forEach(sr => s.append("path").attr("class", `ln ${sr.c}-s`).attr("stroke-width", sr.w).attr("stroke-dasharray", sr.dash || null)
+      .attr("d", line([{budget_pct: 0, caught_pct: 0}, ...curve.get(sr.k).filter(d => d.budget_pct <= 60)])));
+    const hx = x(hc.high_critical_pct), hy = y(hc.caught_pct);
+    s.append("path").attr("class", "hot-f").attr("d", d3.symbol(d3.symbolDiamond, 130)()).attr("transform", `translate(${hx},${hy})`);
+    s.append("text").attr("x", hx - 12).attr("y", hy - 30).attr("text-anchor", "end").attr("class", "strong").text(narrow ? "Every High or Critical" : "Patch every High or Critical flaw");
+    s.append("text").attr("x", hx - 12).attr("y", hy - 13).attr("text-anchor", "end").text(`${p1(hc.high_critical_pct)} patched, ${p1(hc.caught_pct)} caught`);
+    if (!narrow) {
+      spread(SER.map(sr => ({sr, v: at(sr.k, 60).caught_pct, y: y(at(sr.k, 60).caught_pct)})), 36, m.t, H - m.b - 16).forEach(e => {
+        s.append("text").attr("x", W - m.r + 10).attr("y", e.y).attr("class", `strong ${e.sr.c === "lead" ? "lead-t" : ""}`).text(e.sr.label);
+        s.append("text").attr("x", W - m.r + 10).attr("y", e.y + 16).attr("class", "tick").text(p1(e.v) + " at 60%");
+      });
+    }
+    const bx = x(budget);
+    s.append("line").attr("class", "bmark").attr("x1", bx).attr("x2", bx).attr("y1", m.t).attr("y2", H - m.b);
+    SER.forEach(sr => s.append("circle").attr("class", `${sr.c}-f dotb`).attr("cx", bx).attr("cy", y(at(sr.k, budget).caught_pct)).attr("r", 6));
+    s.append("text").attr("x", bx + 8).attr("y", H - m.b - 8).attr("class", "strong").text(budget + "% budget");
+  });
+  function readQ1() {
+    $("bval").textContent = budget + "%";
+    $("bval2").textContent = budget + "%";
+    $("bflaws").textContent = n0(Math.round(compared * budget / 100));
+    SER.forEach((sr, i) => {
+      const d = at(sr.k, budget);
+      $("rv" + i).textContent = p1(d.caught_pct);
+      $("rn" + i).textContent = `${n1(d.caught)} of ${n0(d.later_exploited)} later-exploited flaws`;
+    });
+    const g = at("CVSS", budget).caught_pct - at("early EPSS", budget).caught_pct;
+    $("rgap").textContent = Math.abs(g) < 0.05 ? "CVSS and early EPSS tie" : g > 0 ? `CVSS ahead of early EPSS by ${f1(g)} points` : `Early EPSS ahead of CVSS by ${f1(-g)} points`;
+  }
+  $("budget").addEventListener("input", e => { budget = +e.target.value; drawQ1(); readQ1(); });
+  readQ1();
+
+  // Q1 by quarter: dumbbells
+  const qs = D.q1_capture, q1q = $("q1q");
+  const qRows = qs.filter(d => d.quarter !== "all quarters");
+  $("q1qt").textContent = `Quarter by quarter the lead swings: early EPSS wins ${qRows.filter(d => d.caught_epss_pct > d.caught_cvss_pct).length} of ${qRows.length}`;
+  q1q.style.height = (qs.length * 34 + 40) + "px";
+  watch(q1q, (W, H) => {
+    const s = canvas(q1q, W, H), narrow = W < 520;
+    const m = {t: 30, r: 58, b: 4, l: narrow ? 64 : 140};
+    const xmax = Math.ceil(d3.max(qs, d => Math.max(d.caught_cvss_pct, d.caught_epss_pct)) / 10) * 10;
+    const x = d3.scaleLinear([0, xmax], [m.l, W - m.r]), rh = (H - m.t - m.b) / qs.length;
+    const xt = d3.range(0, xmax + 1, narrow ? 20 : 10);
+    s.append("g").selectAll("line").data(xt).join("line").attr("class", "gridl").attr("x1", x).attr("x2", x).attr("y1", m.t - 6).attr("y2", H - m.b);
+    s.append("g").selectAll("text").data(xt).join("text").attr("class", "tick").attr("x", x).attr("y", m.t - 12).attr("text-anchor", "middle").text(d => d + "%");
+    qs.forEach((d, i) => {
+      const cy = m.t + rh * (i + .5), all = d.quarter === "all quarters";
+      if (all) s.append("line").attr("x1", 0).attr("x2", W).attr("y1", m.t + rh * i).attr("y2", m.t + rh * i).style("stroke", "var(--ink)").style("stroke-opacity", .35);
+      const lab = s.append("text").attr("x", 0).attr("y", cy + 5).attr("class", all ? "strong" : null).text(all ? (narrow ? "All" : "All quarters") : (narrow ? d.quarter.slice(2) : d.quarter));
+      if (!narrow) lab.append("tspan").attr("class", "tick").attr("dx", 8).text(`n=${n0(d.later_exploited)}`);
+      const c = d.caught_cvss_pct, e = d.caught_epss_pct, lo = Math.min(c, e), hi = Math.max(c, e);
+      s.append("line").attr("x1", x(lo)).attr("x2", x(hi)).attr("y1", cy).attr("y2", cy).attr("class", "quiet-s").attr("stroke-width", 4).attr("stroke-opacity", .55);
+      s.append("circle").attr("cx", x(e)).attr("cy", cy).attr("r", 7).attr("class", "quiet-f dotb");
+      s.append("circle").attr("cx", x(c)).attr("cy", cy).attr("r", 7).attr("class", "lead-f dotb");
+      const loName = c < e ? "CVSS " : "Early EPSS ", hiName = c < e ? "Early EPSS " : "CVSS ";
+      s.append("text").attr("x", x(lo) - 12).attr("y", cy + 5).attr("text-anchor", "end").attr("class", all ? "strong" : "tick").text((all && !narrow ? loName : "") + p1(lo));
+      s.append("text").attr("x", x(hi) + 12).attr("y", cy + 5).attr("class", all ? "strong" : "tick").text((all && !narrow ? hiName : "") + p1(hi));
+    });
+  });
+
+  // Q2: the four groups
+  const q2m = D.q2_median[0];
+  $("q2sub").textContent = `${n0(compared)} compared flaws in four groups. CVSS groups split at 7.0. Early-EPSS halves split at the median early EPSS of the compared flaws (${q2m.median_early_epss}); the ${n0(q2m.at_median)} flaws exactly at the median count in the lower half. The second split uses EPSS's own percentile, which ranks a flaw against every CVE scored that day.`;
+  const SPL = {median: "median of compared flaws", pct: "EPSS percentile"};
+  let split = "median";
+  function drawQ2() {
+    const sp = SPL[split], g = (c, e) => q2get(sp, c, e);
+    const cells = [["High or Critical", "upper half"], ["High or Critical", "lower half"], ["Low or Medium", "upper half"], ["Low or Medium", "lower half"]]
+      .map(([c, e]) => ({c, d: g(c, e), dis: (c === "High or Critical") !== (e === "upper half")}));
+    const max = d3.max(cells, k => k.d.later_exploited / k.d.flaws) * 100;
+    const cell = k => {
+      const r = k.d.later_exploited / k.d.flaws * 100;
+      return `<div class="cell${k.dis ? " dis" : ""}"><span class="rate">${esc(p2(r))}</span>
+        <div class="track"><i style="width:${(r / max * 100).toFixed(1)}%"></i><u style="left:${(avgC / max * 100).toFixed(1)}%"></u></div>
+        <p>${esc(n0(k.d.later_exploited))} of ${esc(n0(k.d.flaws))} flaws later exploited; ${esc(p1(k.d.share_of_exploited_pct))} of all exploited</p>
+        ${k.dis ? `<em>${k.c === "High or Critical" ? "CVSS says severe, early EPSS says unlikely" : "Early EPSS says likely, CVSS says mild"}</em>` : ""}</div>`;
+    };
+    $("q2grid").innerHTML = `<span class="corner"></span><span class="colh">Early EPSS upper half</span><span class="colh">Early EPSS lower half</span>
+      <span class="rowh">CVSS High or Critical<small>7.0 or more</small></span>${cell(cells[0])}${cell(cells[1])}
+      <span class="rowh">CVSS Low or Medium<small>under 7.0</small></span>${cell(cells[2])}${cell(cells[3])}`;
+    const a = g("High or Critical", "lower half"), b = g("Low or Medium", "upper half");
+    const ra = a.later_exploited / a.flaws, rb = b.later_exploited / b.flaws;
+    if (split === "median") {
+      $("q2call").innerHTML = `When the scores disagree, the flaw CVSS calls severe was exploited <mark>${esc(f1(ra / rb))} times as often</mark> (${esc(p2(ra * 100))} against ${esc(p2(rb * 100))}). Within each CVSS group, the early-EPSS half barely changes the rate.`;
+    } else {
+      const up = g("High or Critical", "upper half"), ru = up.later_exploited / up.flaws;
+      $("q2call").innerHTML = `On EPSS's own percentile, only ${esc(n0(up.flaws + b.flaws))} new flaws reach the upper half on day one. The ${esc(n0(up.flaws))} High or Critical ones among them were exploited at ${esc(p2(ru * 100))}, <mark>${esc(f1(ru / ra))} times</mark> the other High or Critical flaws: early EPSS helps at the very top.`;
+    }
+  }
+  toggle("q2seg", v => { split = v; drawQ2(); });
+  drawQ2();
+
+  // Q3: slope chart of accuracy
+  const testN = d3.max(D.q3_accuracy, d => d.test_flaws), rulesD = acc("description only", "rules");
+  $("q3sub").textContent = `Accuracy on ${n0(testN)} test flaws. From a description, the rules answer only when they find a reliable vendor key (${n0(rulesD.answered)} of ${n0(testN)}), so the LLM wins there.`;
+  let q3m = "vendor";
+  const q3s = $("q3s");
+  const drawQ3 = watch(q3s, (W, H) => {
+    const s = canvas(q3s, W, H), narrow = W < 520;
+    const m = {t: 44, r: narrow ? 62 : 124, b: 16, l: narrow ? 62 : 124};
+    const key = q3m === "vendor" ? "vendor_accuracy_pct" : "product_accuracy_pct";
+    const xs = {"reporter names": m.l, "description only": W - m.r};
+    const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
+    [0, 50, 100].forEach(v => {
+      s.append("line").attr("class", "gridl").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(v)).attr("y2", y(v));
+      s.append("text").attr("class", "tick").attr("x", (m.l + W - m.r) / 2).attr("y", y(v) - 5).attr("text-anchor", "middle").text(v + "%");
+    });
+    Object.entries(xs).forEach(([k, xv]) => {
+      s.append("line").attr("class", "gridl").attr("x1", xv).attr("x2", xv).attr("y1", m.t - 6).attr("y2", H - m.b);
+      s.append("text").attr("x", xv).attr("y", m.t - 18).attr("text-anchor", "middle").attr("class", "strong")
+        .text(k === "reporter names" ? (narrow ? "Names" : "Reporters' names") : (narrow ? "Description" : "Description only"));
+    });
+    const L = [], R = [];
+    [{k: "rules", label: "Rules", c: "lead"}, {k: "LLM", label: "LLM", c: "hot"}].forEach(mm => {
+      const a = acc("reporter names", mm.k)[key], b = acc("description only", mm.k)[key];
+      s.append("line").attr("x1", xs["reporter names"]).attr("y1", y(a)).attr("x2", xs["description only"]).attr("y2", y(b)).attr("class", `ln ${mm.c}-s`).attr("stroke-width", 4);
+      s.append("circle").attr("cx", xs["reporter names"]).attr("cy", y(a)).attr("r", 7).attr("class", `${mm.c}-f dotb`);
+      s.append("circle").attr("cx", xs["description only"]).attr("cy", y(b)).attr("r", 7).attr("class", `${mm.c}-f dotb`);
+      L.push({mm, v: a, y: y(a)});
+      R.push({mm, v: b, y: y(b)});
+    });
+    spread(L, 20, m.t, H - m.b).forEach(d => s.append("text").attr("x", xs["reporter names"] - 12).attr("y", d.y + 5).attr("text-anchor", "end").attr("class", `strong ${d.mm.c}-t`).text(narrow ? p1(d.v) : `${d.mm.label} ${p1(d.v)}`));
+    spread(R, 20, m.t, H - m.b).forEach(d => s.append("text").attr("x", xs["description only"] + 12).attr("y", d.y + 5).attr("class", `strong ${d.mm.c}-t`).text(narrow ? p1(d.v) : `${p1(d.v)} ${d.mm.label}`));
+  });
+  toggle("q3seg", v => { q3m = v; drawQ3(); });
+  const order = d => (d.input === "reporter names" ? 0 : 2) + (d.method === "rules" ? 0 : 1);
+  $("q3tb").innerHTML = D.q3_accuracy.slice().sort((a, b) => order(a) - order(b)).map(d => `<tr><td>${d.input === "reporter names" ? "Reporters' names" : "Description only"}</td><td>${d.method === "rules" ? "Rules" : "LLM"}</td><td class="n">${esc(n0(d.answered))}</td><td class="n">${esc(n0(d.vendor_right))} (${esc(p1(d.vendor_accuracy_pct))})</td><td class="n">${esc(n0(d.product_right))} (${esc(p1(d.product_accuracy_pct))})</td></tr>`).join("");
+
+  // Q3: where the flaws with no product list went
+  $("q3ft").textContent = `Recovery gives a vendor to ${n0(rec.matched)} of the ${n0(rec.total)} flaws with no product list (${p1(rec.matched / rec.total * 100)})`;
+  const q3f = $("q3f");
+  watch(q3f, (W, H) => {
+    const s = canvas(q3f, W, H), narrow = W < 520;
+    const m = {t: 8, b: 8, l: narrow ? 92 : 136, r: narrow ? 92 : 172}, nw = 14, gap = 16;
+    const k = (H - m.t - m.b - 2 * gap) / rec.total;
+    const x0 = m.l, x1 = W - m.r - nw, xm = (x0 + nw + x1) / 2;
+    const none = (recN.total - recN.matched) + (recD.total - recD.matched);
+    const left = [{id: "n", label: narrow ? "Names" : "Reporters' names", v: recN.total}, {id: "d", label: narrow ? "Description" : "Description only", v: recD.total}];
+    const right = [{id: "r", label: narrow ? "Rules" : "Recovered by rules", v: recN.matched, c: "lead"}, {id: "x", label: narrow ? "No vendor" : "Still no vendor", v: none, c: "quiet"}, {id: "l", label: narrow ? "LLM" : "Recovered by the LLM", v: recD.matched, c: "hot"}];
+    let yy = m.t + gap / 2;
+    left.forEach(n => { n.y = yy; n.h = n.v * k; n.out = yy; yy += n.h + gap; });
+    yy = m.t;
+    right.forEach(n => { n.y = yy; n.h = n.v * k; n.in = yy; yy += n.h + gap; });
+    const LN = Object.fromEntries(left.map(n => [n.id, n])), RN = Object.fromEntries(right.map(n => [n.id, n]));
+    [["n", "r", recN.matched, "lead"], ["n", "x", recN.total - recN.matched, "quiet"], ["d", "x", recD.total - recD.matched, "quiet"], ["d", "l", recD.matched, "hot"]].forEach(([a, b, v, c]) => {
+      const h = v * k, sy = LN[a].out, ty = RN[b].in, sx = x0 + nw;
+      LN[a].out += h;
+      RN[b].in += h;
+      s.append("path").attr("class", `${c}-f`).attr("fill-opacity", c === "quiet" ? .45 : .6)
+        .attr("d", `M${sx},${sy}C${xm},${sy} ${xm},${ty} ${x1},${ty}L${x1},${ty + h}C${xm},${ty + h} ${xm},${sy + h} ${sx},${sy + h}Z`);
+    });
+    left.forEach(n => s.append("rect").attr("x", x0).attr("y", n.y).attr("width", nw).attr("height", Math.max(n.h, 2)).style("fill", "var(--ink)"));
+    right.forEach(n => s.append("rect").attr("x", x1).attr("y", n.y).attr("width", nw).attr("height", Math.max(n.h, 2)).attr("class", `${n.c}-f`));
+    const label = (arr, xx, anchor) => spread(arr.map(n => ({n, y: n.y + n.h / 2})), 40, m.t + 14, H - m.b - 20).forEach(d => {
+      s.append("text").attr("x", xx).attr("y", d.y - 3).attr("text-anchor", anchor).attr("class", "strong").text(d.n.label);
+      s.append("text").attr("x", xx).attr("y", d.y + 15).attr("text-anchor", anchor).attr("class", "tick").text(n0(d.n.v) + " flaws");
+    });
+    label(left, x0 - 10, "end");
+    label(right, x1 + nw + 10, "start");
+  });
+
+  // Q4: top vendors, count and rate
+  const top = d3.sum(vend, d => d.later_exploited);
+  $("q4sub").textContent = `${list(hot.map(d => nice(d.vendor)))} had ${K.hotRates} of their flaws later exploited, against ${K.expRate} for all flaws. The ten vendors below hold ${n0(top)} of the ${n0(fs.later_exploited)} later-exploited flaws (${p1(top / fs.later_exploited * 100)}). Their exploited products manage or protect other systems: endpoint managers, firewall and SD-WAN consoles, vCenter and ESXi.`;
+  let q4sort = "count";
+  function drawQ4() {
+    const rows = vend.slice().sort(q4sort === "count" ? (a, b) => a.rank - b.rank : (a, b) => b.rate - a.rate);
+    const maxN = d3.max(vend, d => d.later_exploited), maxR = d3.max(vend, d => d.rate);
+    $("q4rows").innerHTML = rows.map(d => `<div class="vrow${d.x >= 5 ? " hot" : ""}">
+      <span class="vname"><span>${esc(nice(d.vendor))}</span></span>
+      <span class="vbar"><i style="width:${(d.later_exploited / maxN * 100).toFixed(1)}%"></i></span>
+      <span class="vnum">${esc(n0(d.later_exploited))}</span>
+      <span class="vrate"><u style="left:${(avgPop / maxR * 100).toFixed(1)}%"></u><i style="left:${(d.rate / maxR * 100).toFixed(1)}%"></i></span>
+      <span class="vx">${esc(p2(d.rate))}<small>${esc(f1(d.x))}× avg, of ${esc(n0(d.all_flaws))}</small></span></div>`).join("");
+  }
+  toggle("q4seg", v => { q4sort = v; drawQ4(); });
+  drawQ4();
+
+  // Q4: no vendor, before and after recovery
+  const uv = D.q4_unknown_vendor, umax = Math.ceil(d3.max(uv, d => d.no_product_list_pct) / 10) * 10, lastYear = d3.max(uv, d => d.year);
+  $("q4ut").textContent = uv.every(d => d.no_vendor_after_recovery_pct < d.no_product_list_pct / 2)
+    ? "Recovery more than halves the share of flaws with no vendor, every year"
+    : "Recovery narrows the share of flaws with no vendor every year";
+  $("q4u").innerHTML = uv.map(d => {
+    const a = d.no_vendor_after_recovery_pct, b = d.no_product_list_pct;
+    return `<div class="urow"><b>${esc(d.year)}${d.year === lastYear ? "<small>to October</small>" : ""}</b>
+      <span class="utrack"><i class="ubar" style="left:${(a / umax * 100).toFixed(1)}%;width:${((b - a) / umax * 100).toFixed(1)}%"></i><i class="udot b" style="left:${(b / umax * 100).toFixed(1)}%"></i><i class="udot a" style="left:${(a / umax * 100).toFixed(1)}%"></i></span>
+      <span class="uval">${esc(p1(b))} → <b>${esc(p1(a))}</b><small>${esc(n0(d.no_product_list))} → ${esc(n0(d.no_vendor_after_recovery))} of ${esc(n0(d.flaws))}</small></span></div>`;
+  }).join("") + `<div class="urow ut"><span></span><span class="utrack">${d3.range(0, umax + 1, 20).map(v => `<em style="left:${(v / umax * 100).toFixed(1)}%">${v}%</em>`).join("")}</span><span></span></div>`;
+
+  // Pipeline: quality log
+  const crit = D.dq_quality_log.filter(d => d.severity === "critical");
+  $("dqt").textContent = crit.every(d => d.rows_failed === 0)
+    ? `All ${crit.length} critical checks passed; the gaps that remain are logged, not hidden`
+    : `${crit.filter(d => d.rows_failed > 0).length} critical checks failed`;
+  $("dqb").innerHTML = D.dq_quality_log.map(d => `<tr><td><code>${esc(d.table_name)}</code></td><td>${esc(d.check_name)}</td><td><span class="sev ${esc(d.severity)}">${esc(d.severity)}</span></td><td class="n">${esc(n0(d.rows_checked))}</td><td class="n">${esc(n0(d.rows_failed))}</td><td>${esc(d.action)}</td></tr>`).join("");
+}
+
+Promise.all(FILES.map(f => d3.csv(DATA + f + ".csv", d3.autoType))).then(
+  tables => { status.hidden = true; build(Object.fromEntries(FILES.map((f, i) => [f, tables[i]]))); },
+  err => {
+    status.className = "err";
+    status.textContent = `Could not read the result tables (${err.message}). Serve the project folder instead of opening the file: run "uv run python -m http.server 8000" from the project root and open http://localhost:8000/dashboard/. The tables come from pipeline/analyze.py and pipeline/load.py.`;
+  }
+);
+}
+</script>
+</body>
+</html>

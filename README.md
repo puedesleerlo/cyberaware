@@ -26,7 +26,12 @@ uv run python pipeline/prepare.py           # data/raw/ -> data/prepared/   NVD 
 uv run python pipeline/load.py              # data/prepared/ -> PostgreSQL  load, measure, clean, measure again, check
 uv run python pipeline/transform.py         # clean -> integrated -> serve   match the sources, ask the LLM (Q3), build result tables
 uv run python pipeline/analyze.py           # serve -> report/results/*.csv and report/figures/*.png
+uv run python -m http.server 8000           # then open http://localhost:8000/dashboard/   the dashboard reads report/results/*.csv
 ```
+
+`dashboard/index.html` is one HTML page that draws the four answers with D3 from the CSV files in
+`report/results/`. Browsers do not let a page opened as a file read other files, so serve the
+project folder as above instead of double-clicking it.
 
 `transform.py` calls Claude Haiku through the Claude Code command line (`claude -p`) only for
 records not yet in `data/raw/llm/llm_answers.csv`. With that file in place (it is in the S3
@@ -138,6 +143,7 @@ SELECT * FROM clean.kev WHERE cve_id = 'CVE-2024-3400';
 
 ```text
 pipeline/  the pipeline: 6 Python scripts and 7 SQL files
+dashboard/ one HTML page (D3) that reads report/results/*.csv
 data/      raw files and prepared CSV files (not committed)
 report/    final report and slides (Markdown sources, build script, figures, result CSV files)
 docs/      course instructions and rubrics
