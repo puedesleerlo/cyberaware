@@ -3,7 +3,8 @@
 Team 8 project for 95-815 Data Engineering (Fall 2026, Mini 2). The pipeline downloads three
 public sources, stores the raw files in S3, loads them into PostgreSQL as they are, cleans them,
 integrates them, fills in the product lists missing from NVD records, builds serving tables that
-answer the three questions, and draws the report's charts. The final report and slides are in `report/` (`sh report/build_final.sh` builds them).
+answer the three questions, and draws the report's charts. `report/` holds the result CSV files
+and charts that the final report cites; the report and slides themselves are not in this repository.
 
 | Source | Publisher | What it is |
 | :----- | :-------- | :--------- |
@@ -28,6 +29,67 @@ of its own. The pipeline now runs it as that step: before Q3 counts vendors, `tr
 in each missing product, from the names the reporter wrote (rules learned from NVD's own lists)
 or else from the description (an LLM), whichever was more accurate on 2,000 flaws that do have a
 list (`recovery_accuracy`). Q3 reports the share of flaws still without a vendor afterwards.
+The final report keeps the earlier numbering: its Q3 is this missing-product step, and its Q4 is
+the vendor question, Q3 here.
+
+## Reproduce our results
+
+Every number in the final report comes from the CSV files in `report/results/`. They were built
+from snapshot `original-2026-11`: the files downloaded on 19 November 2026 (25 NVD, 1,053 EPSS and
+1 KEV file) and the LLM's 10,373 answers, 2.27 GB in all, kept in the team's private S3 bucket
+with every file's SHA-256. A rebuild from that snapshot downloads nothing from the publishers and
+calls no LLM.
+
+You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), the AWS command line tool signed
+in (`aws login`) with read access to the team's bucket, and a PostgreSQL server whose user may
+create the database (one on your own laptop works, with `PGSSLMODE=disable`). The restored files
+take 2.1 GB of disk and the prepared CSV files 0.4 GB, plus the database.
+
+```sh
+git clone https://github.com/puedesleerlo/cyberaware.git
+cd cyberaware
+uv sync
+cp .env.example .env
+# In .env set CYBERAWARE_S3_BUCKET (the team's bucket), CYBERAWARE_SNAPSHOT_ID=original-2026-11
+# and the PG* settings. Leave STUDY_START_DATE, STUDY_END_DATE and DATA_END_DATE unset.
+set -a; source .env; set +a
+uv run python pipeline/manage.py setup --mode reproduce
+uv run python pipeline/manage.py run --mode reproduce
+```
+
+`run` writes its results over the committed ones in `report/results/` and `report/figures/`, so
+git shows any difference. If the rebuild matches, this prints nothing:
+
+```sh
+git diff --stat -- report/results
+```
+
+`git status -- report/results` then lists four new files. `run_config.csv` records the snapshot
+ID, the SHA-256 of its manifest and the dates of the build. The other three are committed under
+the final report's numbering and written by the pipeline under the numbering of this README;
+`diff` prints nothing when each pair matches:
+
+| In the final report | Committed file | Written by the pipeline |
+| :------------------ | :------------- | :---------------------- |
+| Q3, accuracy of the two recovery methods | `q3_accuracy.csv` | `recovery_accuracy.csv` |
+| Q4, the ten vendors with the most later-exploited flaws | `q4_top_vendors.csv` | `q3_top_vendors.csv` |
+| Q4, share of each year's flaws with no vendor | `q4_unknown_vendor.csv` | `q3_unknown_vendor.csv` |
+
+```sh
+diff report/results/q3_accuracy.csv report/results/recovery_accuracy.csv
+diff report/results/q4_top_vendors.csv report/results/q3_top_vendors.csv
+diff report/results/q4_unknown_vendor.csv report/results/q3_unknown_vendor.csv
+```
+
+The charts follow the same names (`q3_accuracy.png` becomes `recovery_accuracy.png`, and
+`q4_*.png` become `q3_*.png`). They are redrawn but not compared, since image bytes differ between
+machines. To build the snapshot twice in disposable databases and compare the two, see "Checking
+that a snapshot reproduces".
+
+**Without access to the team's bucket.** NVD and KEV replace their files every day, so a new
+download cannot give the same numbers. `--mode refresh` (see "Reproduce or refresh") builds the
+same tables from the publishers' current files. It needs the Claude Code command line for the LLM
+answers and a bucket of your own, where it publishes the new snapshot.
 
 ## Setup and runs
 
@@ -170,14 +232,15 @@ limit in AWS Settings > Billing.
 
 The files downloaded on 19 November 2026 (`data/raw/`, including `data/raw/llm/llm_answers.csv`)
 were copied to `s3://<bucket>/raw/` with `upload.py` in the earlier workflow, without a
-manifest. To make them a
-snapshot that `--mode reproduce` can restore, publish them under a new snapshot ID:
+manifest. On 6 December 2026 `archive` published them as snapshot `original-2026-11`, the one
+"Reproduce our results" restores. On the laptop that holds `data/raw/`, the last two commands
+build that snapshot without downloading its files again:
 
 ```sh
 set -a; source .env; set +a
 export CYBERAWARE_SNAPSHOT_ID=original-2026-11
 unset STUDY_START_DATE STUDY_END_DATE DATA_END_DATE   # the dates these files were prepared for (the defaults)
-uv run python pipeline/manage.py archive --from data/raw
+uv run python pipeline/manage.py archive --from data/raw              # done on 6 December 2026
 uv run python pipeline/manage.py setup --mode reproduce --reuse-local data/raw
 uv run python pipeline/manage.py run --mode reproduce
 ```
@@ -427,6 +490,5 @@ pipeline/  the pipeline: manage.py (entry point), 6 step scripts, shared config.
 dashboard/ one HTML page (D3) that reads report/results/*.csv
 data/      raw files, prepared CSV files and snapshot working folders (not committed)
 tests/     unit tests, and fake_aws.py, a stand-in for the AWS command line
-report/    final report and slides (Markdown sources, build script, figures, result CSV files)
-docs/      course instructions and rubrics
+report/    the result CSV files and charts that the final report cites
 ```
